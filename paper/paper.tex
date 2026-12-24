@@ -1,0 +1,301 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newenvironment{proof}{\par\noindent\textit{Proof.} }{\hfill\rule{1.2ex}{1.2ex}\par\medskip}
+\newcommand{\R}{\mathbf{R}}
+\newcommand{\ip}{\cdot}
+\newcommand{\inn}{\mathop{\text{int}}\nolimits}
+\newcommand{\bd}{\partial}
+\newcommand{\half}{\tfrac12}
+\begin{document}
+
+\title{Optimal coordinated motion of two disc robots\\ for MinMax, Makespan and FlowTime}
+\author{dIHlHIb (GitHub)}
+\date{December 2026. Not reviewed by a human expert or a journal.}
+\maketitle
+
+\begin{abstract}
+Two unit discs move in the empty plane from given start positions to given goal positions without overlapping. For the total path length an optimal motion is known (Kirkpatrick and Liu). For discs that stay in contact, the fastest motion is that of a rod whose ends have bounded speed, which is also known (Chen and Ierardi; Chen, Suzuki and Yamashita). Abrahamsen and Halperin ask for a characterization for three other measures: the longer of the two paths (MinMax), the time until both have arrived when speeds are at most one (Makespan), and the sum of the two arrival times (FlowTime). We show that every motion can be replaced by one whose relative position runs once, monotonically, along one of two explicit convex curves, and one and the same replacement increases neither of the two path lengths nor the elapsed time. On each curve the optimal Makespan and the optimal MinMax are maxima of concave functions of two and three real variables. For Makespan the optimal motion is explicit up to two real parameters: either one disc runs straight to its goal and this alone determines the time, or both discs always move at full speed, with a common velocity component normal to the relative motion that is the projection of one constant vector. For MinMax, either a straight-line bound is attained, or both paths have equal length and can be chosen to consist of finitely many segments and circular arcs. FlowTime reduces to Makespan and a minimization over one point of the plane; this last answer is a reduction and not a closed description. The reduction and the value formulas hold for any two translating convex bodies. In short: Makespan is answered, MinMax in part, and FlowTime is only reduced.
+\end{abstract}
+
+\section{The question and what is known}
+
+\textbf{Problem.} In their survey of open problems, Abrahamsen and Halperin \cite{AH} define for a team of robots
+
+\smallskip\noindent
+\textit{MinMax}: the length of the longest path taken by a robot;\\
+\textit{Makespan}: the time from the first departure to the last arrival;\\
+\textit{FlowTime}: the sum of the individual arrival times, counted from the joint start.
+
+\smallskip\noindent
+For the two time measures each robot has at most unit speed and may change speed and direction instantaneously. Problem \textit{2DiscsNoObstacles} asks to characterize the joint motion of two unit discs in the empty plane that minimizes each of these measures. The discs are labelled, and touching is allowed.
+
+\textbf{Known.} For the sum of the path lengths (MinSum), Kirkpatrick and Liu \cite{KL1} construct optimal motions of two discs with at most six segments and arcs. They extend this to two convex centrally symmetric robots \cite{KL2}, observe there that in all but one case the relative motion of their solutions follows the boundary of its own convex hull, and name convex robots without central symmetry as a subject for future work. For two unit squares in the rectilinear metric, \cite{BE} treats makespan and remarks that little is known for makespan even for swapping two discs. Work on squares in rectilinear surroundings is in \cite{SQ}, on total length for squares in \cite{ES}. With many robots, makespan was studied in \cite{DE}. That paper also discusses one instance with two discs, see Section~\ref{ex}, and says that the arguments of \cite{KL1} do not seem to generalize to makespan. The Makespan question for two discs is also posed in \cite{WA}.
+
+If two discs stay in contact, their centres are the ends of a rod of length $2$, and the fastest point of a moving rod is one of its ends. So Makespan under permanent contact is the time-optimal motion of a rod with bounded speed. Chen and Ierardi \cite{CI} solved this problem, and Chen, Suzuki and Yamashita \cite{CSY} treated two robots that carry a ladder; there, too, either one robot runs straight or a variational problem is solved. We could read only the abstracts of \cite{CI} and \cite{CSY}. The arc part of our Makespan motions is therefore not a new type of motion. For aircraft with a separation constraint, Hu, Prandini and Sastry \cite{HPS} minimize an energy and find the two-agent optimum analytically. Kamm, Terpin and D'Andrea \cite{KTD} characterize optimal motions of two robots for squared acceleration. In these two energy problems the cost splits into a relative part and a part for the centre of mass. MinMax, Makespan and FlowTime do not split in this way.
+
+\textbf{New here}, to our knowledge: Theorem~\ref{red}, which treats all measures by one linear-algebra lemma; the formulas of Theorems~\ref{mk} and~\ref{mm}; the explicit Makespan motions when contact is not prescribed and start and goal are arbitrary, with the proof that no other motion is faster; the shape of optimal MinMax motions of discs; and the FlowTime reduction. The survey asks to ``characterize'' the motions. Section~\ref{limits} says which part of this we consider answered.
+
+\section{Model and main results}
+
+Let $a(t),b(t)$ be the positions of robots $A$ and $B$, and let $r=a-b$. Robot bodies are compact convex sets with interior, moved by translation only. The interiors are disjoint exactly if $r\notin\inn K$, where $K$ is the Minkowski sum of the body of $B$ and the reflected body of $A$, both at their origins. For two unit discs, $K$ is the disc of radius $2$ about the origin. Indices $0,1$ mark start and goal. Put $D_A=a_1-a_0$, $D_B=b_1-b_0$ and $C=\half(D_A+D_B)$. Paths are continuous and rectifiable, and we parametrize them Lipschitz continuously. Let $L_A,L_B$ be the path lengths and
+\[ J=\int\max(|\dot a|,|\dot b|)\,dt . \]
+A motion with speeds at most one takes time at least $J$. Conversely, with $\int\max(|\dot a|,|\dot b|)$ as the new time, speeds are at most one and the time is $J$. So the optimal Makespan is the minimum of $J$.
+
+\textbf{Two routes.} Let $r_0,r_1\notin\inn K$. If the segment $[r_0,r_1]$ avoids $\inn K$ (the \textit{clear} case), the only route is this segment. Otherwise (the \textit{blocked} case) let $H$ be the convex hull of $K\cup\{r_0,r_1\}$. Then $r_0,r_1$ lie on $\bd H$. Indeed, a line that separates $r_0$ from $\inn K$ has a normal $n$ that is maximal at $r_0$ over $K$; the chord contains a point of $\inn K$, where $n\ip r$ is smaller, so it is smaller at $r_1$ too. The two \textit{routes} are the two arcs of $\bd H$ from $r_0$ to $r_1$. For discs each route is a tangent segment, an arc of the circle of radius $2$, and a tangent segment, where a segment may have length zero. A \textit{lift} of a route $\gamma$ is a motion from $(a_0,b_0)$ to $(a_1,b_1)$ whose relative position runs through $\gamma$ in order, possibly with pauses. Since $\inn K\subset\inn H$, lifts are collision-free.
+
+\begin{theorem}[Reduction]\label{red}
+For every collision-free motion there is a lift of one of the routes such that for every finite sublinear function $F\ge0$ on $\R^2\times\R^2$ the value $\int F(\dot a,\dot b)\,dt$ of the lift is at most that of the given motion. In particular one and the same lift increases none of $L_A$, $L_B$, $L_A+L_B$ and $J$.
+\end{theorem}
+
+Let $\gamma$ be a route with arclength $s\in[0,\ell]$, unit tangent $n(s)$ and unit normal $\nu(s)$.
+
+\begin{theorem}[Makespan]\label{mk}
+\textup{(a)} The least $J$ over all lifts of $\gamma$ is attained and equals
+\begin{equation}\label{fmk}
+\max_{|p|\le1}\ \Bigl[p\ip C+\half\int_0^\ell\sqrt{1-(p\ip\nu)^2}\,ds\Bigr].
+\end{equation}
+\textup{(b)} If a maximizer $p$ has $|p|<1$, the optimal lift is unique up to parametrization. Both robots move at unit speed all the time, with
+\begin{equation}\label{vel}
+\dot a=(p\ip\nu)\,\nu+\sqrt{1-(p\ip\nu)^2}\;n,\qquad
+\dot b=(p\ip\nu)\,\nu-\sqrt{1-(p\ip\nu)^2}\;n,
+\end{equation}
+and $p$ satisfies the two equations
+\begin{equation}\label{stat}
+\half\int_0^\ell\frac{(p\ip\nu)\,\nu}{\sqrt{1-(p\ip\nu)^2}}\,ds=C .
+\end{equation}
+Conversely, a solution $p$ of \eqref{stat} with $|p|<1$ gives the optimal lift by \eqref{vel}. In the blocked case there is at most one such $p$.\\
+\textup{(c)} For discs in the blocked case exactly one of the following holds on each route: a maximizer has $|p|<1$ and \textup{(b)} applies, with value larger than $\max(|D_A|,|D_B|)$; or the value is $\max(|D_A|,|D_B|)$, and a robot attaining this maximum moves straight at unit speed.
+\end{theorem}
+
+\begin{proposition}\label{all}
+Let two discs have a blocked chord and an optimal Makespan larger than $\max(|D_A|,|D_B|)$. Then every optimal motion, run in time equal to the Makespan, is a lift of a route. So it is one of the at most two motions given by \eqref{vel} and \eqref{stat}.
+\end{proposition}
+
+The optimal Makespan is the smaller value of the two routes. For discs in case (b), $n$ is constant on the two tangent segments, so each robot runs along a segment, then a curve, then a segment. On the arc let $p\ip\nu=\kappa\sin\psi$ with $\kappa=|p|$. The arc takes time $\int d\psi/\sqrt{1-\kappa^2\sin^2\psi}$, an elliptic integral of the first kind, and the two equations \eqref{stat} contain elliptic integrals of the first and second kind. So the motion is explicit once two transcendental equations in two unknowns are solved.
+
+For $\theta\in[0,1]$ and $|p|\le1$ let $D(p,\theta)=\{w:|w|\le\theta,\ |p-w|\le1-\theta\}$ and let $h_{p,\theta}(n)=\max_{w\in D(p,\theta)}w\ip n$ be its support function.
+
+\begin{theorem}[MinMax]\label{mm}
+\textup{(a)} The least $\max(L_A,L_B)$ over all lifts of $\gamma$ is attained and equals
+\begin{equation}\label{fmm}
+\max_{0\le\theta\le1,\ |p|\le1}\ \Bigl[p\ip D_B+\int_0^\ell h_{p,\theta}(n)\,ds\Bigr].
+\end{equation}
+\textup{(b)} Let the bodies be discs, let the chord be blocked, and let the value be larger than $\max(|D_A|,|D_B|)$. Then every optimal lift has $L_A=L_B$. Moreover there is an optimal lift for which $\gamma$ splits into at most nine consecutive parts of three types: $B$ rests and $A$ runs along a translate of the part; $A$ rests and $B$ runs along a translate of the reflected part; or both robots move in fixed directions. So both paths consist of finitely many segments and arcs of radius $2$.
+\end{theorem}
+
+The same proof gives MinSum with the constraint set $|w|\le1$, $|p-w|\le1$ and $|p|\le2$, for convex robots without any symmetry. We do not claim that the resulting motions can be decoupled, as is shown in \cite{KL2} for symmetric robots.
+
+\begin{theorem}[FlowTime]\label{fl}
+Let $M(a_0,b_0;a_1,y)$ be the optimal Makespan for goals $a_1,y$, and let $d(y,b_1)$ be the length of a shortest path of $B$ from $y$ to $b_1$ while $A$ rests at $a_1$. The optimal FlowTime is attained, and it is the smaller of
+\begin{equation}\label{fflow}
+\min_{y:\ a_1-y\notin\inn K}\ \bigl[\,2M(a_0,b_0;a_1,y)+d(y,b_1)\,\bigr]
+\end{equation}
+and the same expression with the roles of $A$ and $B$ exchanged. Every optimal motion is an optimal Makespan motion to such a point $y$ followed by a shortest path of one robot.
+\end{theorem}
+
+For discs, $d$ is the length of the segment if it is clear and otherwise the length of the shorter tangent--arc--tangent path.
+
+\section{The straightening lemma}
+
+\begin{lemma}\label{mat}
+Let $v_0,\dots,v_m$, $m\ge2$, be consecutive vertices of a convex polygon $Q$ with strict turns at $v_1,\dots,v_{m-1}$, whose remaining side is $[v_m,v_0]$. Let $o$ be in $Q$, let $x_0=v_0$, $x_m=v_m$ and $x_i=v_i+t_i(v_i-o)$ with $t_i\ge0$. Put $e_i=v_i-v_{i-1}$ and $d_i=x_i-x_{i-1}$. There is a matrix $P\ge0$ with all column sums equal to one and $e_i=\sum_jP_{ij}d_j$ for all $i$.
+\end{lemma}
+\begin{proof}
+$Q$ lies in the cone at $v_i$ spanned by $-e_i$ and $e_{i+1}$. Hence $o-v_i$ is a nonnegative combination of these two vectors, and
+\[ x_i-v_i=\alpha_ie_i-\beta_ie_{i+1},\qquad \alpha_i,\beta_i\ge0\quad(0<i<m). \]
+Put $\alpha_0=\beta_0=\alpha_m=\beta_m=0$. Subtracting consecutive equations gives
+\[ d_i=(1+\alpha_i+\beta_{i-1})\,e_i-\alpha_{i-1}e_{i-1}-\beta_ie_{i+1}, \]
+where terms with indices out of range vanish. So $d_i=\sum_jM_{ij}e_j$ for a matrix $M$ with column $j$ having the entries $1+\alpha_j+\beta_{j-1}$ on the diagonal, $-\alpha_j$ below and $-\beta_{j-1}$ above it. All column sums of $M$ are one. Let $D$ be the diagonal part of $M$ and write $M=(I-N)D$. Then $N\ge0$, and column $j$ of $N$ has the sum $(\alpha_j+\beta_{j-1})/(1+\alpha_j+\beta_{j-1})<1$. So $M$ is invertible and $P=M^{-1}=D^{-1}(I+N+N^2+\cdots)\ge0$. With the row $\mathbf 1$ of ones, $\mathbf 1M=\mathbf 1$ gives $\mathbf 1P=\mathbf 1$.
+\end{proof}
+
+\section{Proof of the reduction}
+
+If the chord $[r_0,r_1]$ is clear, both robots move simultaneously along their straight segments. The value is $F(D_A,D_B)$, which is at most the value of any motion, since $F$ is convex and positively homogeneous. If $r_0=r_1$ the same motion is used. Now let the chord be blocked.
+
+\textbf{Crossings.} Fix a point $o\in\inn K$ on the open chord. Both $r_0$ and $r_1$ are different from $o$ and seen from $o$ in opposite directions. The relative path $r(t)$, $0\le t\le T$, avoids $\inn K$, so it has a continuous polar angle $\varphi(t)$ about $o$. The number $\varphi(T)-\varphi(0)$ is an odd multiple of $\pi$. By reflecting the plane if necessary, assume it is at least $\pi$. Let $\gamma$ be the route on the counterclockwise side. Since $o\in\inn H$, for every $\theta\in[0,\pi]$ the ray from $o$ in the direction $\varphi(0)+\theta$ meets $\gamma$ in exactly one point $z(\theta)$, and $z$ is a homeomorphism onto $\gamma$ with $z(0)=r_0$, $z(\pi)=r_1$.
+
+\textbf{Structure of $\gamma$.} Let $z\in\gamma$ be outside $K$ and different from $r_0,r_1$, and let $g$ be a supporting line of $H$ at $z$. It does not contain both $r_0$ and $r_1$, because the chord meets $\inn H$. Since $H\cap g$ is the convex hull of $(K\cup\{r_0,r_1\})\cap g$, the point $z$ lies on a segment in $\gamma$ that joins $r_0$ or $r_1$ to a point of $K$. It follows that $\gamma=[r_0,k_0]\cup\kappa\cup[k_1,r_1]$ with $\kappa\subset K$ the part of $\gamma$ between its first and last point $k_0,k_1$ in $K$; here $k_0=r_0$ or $k_1=r_1$ is allowed. The set $\kappa$ is not contained in the chord, since otherwise $\gamma$ would be the chord.
+
+\textbf{Inscribed chains.} For $N=1,2,\dots$ choose points $v_0=r_0,v_1,\dots,v_m=r_1$ in order on $\gamma$ such that $k_0$ and $k_1$ are among them, all intermediate points are in $\kappa$, and consecutive points of $\kappa$ have distance at most $1/N$. Drop intermediate points at which the chain does not turn; this does not change the polygonal chain $\gamma_N$. For large $N$ we have $m\ge2$, and Lemma~\ref{mat} applies to the polygon with sides $\gamma_N$ and $[r_1,r_0]$, which contains $o$.
+
+Let $v_i=z(\theta_i)$ and let $t_i$ be the first time with $\varphi(t_i)=\varphi(0)+\theta_i$, for $0<i<m$. Put $t_0=0$ and $t_m=T$. Then $t_0<t_1<\cdots<t_m$. The point $x_i=r(t_i)$ is on the ray from $o$ through $v_i$. As $v_i\in K$ and $o\in\inn K$, all points of this ray before $v_i$ are in $\inn K$. So $x_i=v_i+\tau_i(v_i-o)$ with $\tau_i\ge0$. Moreover $x_0=r_0$ and $x_m=r_1$.
+
+\textbf{Transfer.} Let $u_i=a(t_i)-a(t_{i-1})$ and $w_i=b(t_i)-b(t_{i-1})$, so that $u_i-w_i=d_i$ in the notation of Lemma~\ref{mat}. Put $u'_i=\sum_jP_{ij}u_j$ and $w'_i=\sum_jP_{ij}w_j$. Then $u'_i-w'_i=e_i$, and since the column sums are one, $\sum u'_i=D_A$ and $\sum w'_i=D_B$. Sublinearity of $F$ and $P\ge0$ give
+\begin{equation}\label{transfer}
+\sum_iF(u'_i,w'_i)\le\sum_i\sum_jP_{ij}F(u_j,w_j)=\sum_jF(u_j,w_j)\le\int_0^TF(\dot a,\dot b)\,dt .
+\end{equation}
+The last step is Jensen's inequality on each interval. So the motion $(a_N,b_N)$ that performs the paired straight moves $(u'_i,w'_i)$ one after the other goes from start to goal, its relative position runs monotonically along $\gamma_N$, and all its costs are bounded by those of the given motion. The chain $\gamma_N$ may cut into $K$; we have to pass to the limit.
+
+\textbf{From polygons to arcs.} Let $J$ be the value of the given motion for $F=\max(|u|,|w|)$. By \eqref{transfer} we can parametrize $a_N$ and $b_N$ on the common interval $[0,J]$ with Lipschitz constant one, waiting at the end if necessary. By the Arzel\`a--Ascoli theorem a subsequence converges uniformly on $[0,J]$ to a motion $(\bar a,\bar b)$ that is again Lipschitz with constant one and has the right end points. We show that it is a lift of $\gamma$.
+
+Every point of $\gamma_N$ has distance at most $1/N$ from $\gamma$, because $[r_0,k_0]$ and $[k_1,r_1]$ belong to both curves and the other sides have length at most $1/N$ and end points on $\gamma$. Hence $\bar r=\bar a-\bar b$ takes values in the closed set $\gamma$. Let $\delta>0$ be the distance of $o$ from $\gamma$. On the closed half plane to the left of the chord line, with the disc of radius $\delta/2$ about $o$ removed, the angle about $o$, measured from $r_0-o$, is a continuous function $\arg$ with values in $[0,\pi]$. For large $N$ the chain $\gamma_N$ lies in this region, and $\arg$ is monotone along $\gamma_N$, since $\gamma_N$ and the chord bound a convex polygon with $o$ on its side. So the functions $t\mapsto\arg(a_N(t)-b_N(t))$ are nondecreasing from $0$ to $\pi$. Their limit $\arg\bar r(t)$ is continuous, nondecreasing, and runs from $0$ to $\pi$. Because $\bar r(t)\in\gamma$, we get $\bar r(t)=z(\arg\bar r(t))$. This is a monotone run through all of $\gamma$, with pauses where $\arg\bar r$ is constant. So $(\bar a,\bar b)$ is a lift.
+
+\textbf{Costs of the limit.} For a Lipschitz motion and sublinear $F\ge0$, $\int F(\dot a,\dot b)\,dt$ is the supremum over all partitions of $\sum F(a(s_i)-a(s_{i-1}),b(s_i)-b(s_{i-1}))$: every sum is at most the integral by Jensen's inequality, and for finer partitions the sums converge to the integral, since the difference quotients of a Lipschitz function converge to its derivative almost everywhere and are bounded. For a fixed partition the sum is continuous under uniform convergence. Hence the value for $(\bar a,\bar b)$ is at most the lower limit of the values for $(a_N,b_N)$, which are bounded by \eqref{transfer}. The lift $(\bar a,\bar b)$ does not depend on $F$. This proves Theorem~\ref{red}. For a polygon $K$ one may take the vertices of $\gamma$ as $v_i$, and no limit is needed.
+
+\section{Makespan on a route}
+
+We use the same scheme for both measures. A lift of $\gamma$ has $r(t)=c(\sigma(t))$, where $c$ is the arclength parametrization of $\gamma$ and $\sigma$ is Lipschitz, nondecreasing and onto $[0,\ell]$. Thus $\dot r=\dot\sigma\,n(\sigma)$ almost everywhere. Conversely, every integrable $y:[0,\ell]\to\R^2$ with $\int y=D_B$ defines a lift with $db/ds=y$ and $da/ds=y+n$. If $\ell=0$, then $D_A=D_B=C$, moving both robots straight is optimal, and \eqref{fmk} and \eqref{fmm} give $|C|$. So let $\ell>0$.
+
+\textbf{A pointwise minimum.} Let $n$ be a unit vector with normal $\nu$, and write $p_n=p\ip n$, $p_\nu=p\ip\nu$. For a velocity pair $(y+n,y)$ let $\mu=y+\half n=\alpha n+\beta\nu$ be the velocity of the midpoint. Then $\max(|y+n|,|y|)^2=\beta^2+(|\alpha|+\half)^2$. With $\rho=|\alpha|+\half\ge\half$,
+\[ \max(|y+n|,|y|)-p\ip\mu\ \ge\ \sqrt{\beta^2+\rho^2}-p_\nu\beta-|p_n|(\rho-\half)\ \ge\ \rho\sqrt{1-p_\nu^2}-|p_n|(\rho-\half). \]
+For $|p|\le1$ we have $\sqrt{1-p_\nu^2}\ge|p_n|$, and the right-hand side is at least $\half\sqrt{1-p_\nu^2}$. So
+\begin{equation}\label{point}
+\max(|y+n|,|y|)-p\ip\mu\ \ge\ \half\sqrt{1-p_\nu^2}\qquad(|p|\le1).
+\end{equation}
+For $|p|<1$ equality holds only for $\alpha=0$ and $\beta=\half p_\nu/\sqrt{1-p_\nu^2}$, that is, for
+\begin{equation}\label{mu}
+\mu=\frac{p_\nu\,\nu}{2\sqrt{1-p_\nu^2}},\qquad |y+n|=|y|=\frac1{2\sqrt{1-p_\nu^2}} .
+\end{equation}
+
+\textbf{Lower bound.} For any lift the integral of the midpoint velocity is $C$. During a pause of the relative motion both robots have the same velocity $\dot b$, and $|\dot b|-p\ip\dot b\ge0$. Together with \eqref{point}, scaled by $\dot\sigma$, this gives $J\ge p\ip C+\half\int\sqrt{1-p_\nu^2}\,ds$ for all $|p|\le1$.
+
+\textbf{No gap.} Let $V(c)$ be the infimum of $\int\max(|y+n|,|y|)\,ds$ over integrable $y$ whose midpoint velocity has the integral $c\in\R^2$. $V$ is convex and finite, hence continuous, and it is the supremum of $p\ip c-V^*(p)$ over $p$, where $V^*(p)$ is the supremum of $\int(p\ip\mu-\max(|y+n|,|y|))\,ds$ over all $y$. For $|p|<1$ the integrand is maximal for the bounded function \eqref{mu}, so $-V^*(p)=\half\int\sqrt{1-p_\nu^2}\,ds$. For $|p|>1$, constants $\mu=\tau p$ with $\tau\to\infty$ show $V^*(p)=\infty$. Since $-V^*$ is a closed concave function, its supremum together with the linear term is approached from $|p|<1$. The function in \eqref{fmk} is continuous on the closed disc, so its maximum is this supremum, and it equals $V(C)$. The infimum over lifts is attained: parametrize a minimizing sequence as in the last section, and use that a uniform limit of lifts of $\gamma$ is a lift of $\gamma$ and that $J$ is lower semicontinuous. This proves (a).
+
+\textbf{Part (b).} Let $|p|<1$ be a maximizer. For an optimal lift, equality holds almost everywhere in the lower bound. During pauses $|\dot b|=p\ip\dot b$ forces $\dot b=0$. Elsewhere the velocities per unit of $s$ are $\mu\pm\half n$ with $\mu$ from \eqref{mu}. Dividing by the common speed gives \eqref{vel}. The function in \eqref{fmk} is differentiable for $|p|<1$ with gradient $C-\half\int p_\nu\nu/\sqrt{1-p_\nu^2}\,ds$, so \eqref{stat} holds. Conversely, let $p$ solve \eqref{stat} with $|p|<1$. As the function is concave, $p$ is a maximizer. In the blocked case $\nu$ takes two independent directions on sets of positive length, so the function is strictly concave and $p$ is unique.
+
+\textbf{Part (c).} Let $K$ be the disc of radius $2$, let the chord be blocked, and let $|p|=1$ be a maximizer. The tangent $n(s)$ is continuous on $\gamma$, and the arc has positive length. Suppose $p\ip n(s_0)=0$ for some $s_0$. As $n$ is constant on the segments, we can take $s_0$ on the closed arc, where $|p\ip n(s)|\le\half|s-s_0|$. For $0<\lambda<1$ the derivative of the function in \eqref{fmk} along $\lambda p$ is
+\[ p\ip C-\half\int_0^\ell\frac{\lambda\,p_\nu^2}{\sqrt{1-\lambda^2p_\nu^2}}\,ds . \]
+For $\lambda\to1$ it tends to $-\infty$ by monotone convergence, since $1-p_\nu^2=p_n^2$ and $\int ds/|s-s_0|$ diverges. So $p$ is not a maximizer, a contradiction. Hence $p\ip n$ has a constant sign. If it is positive, the value is $p\ip C+\half p\ip(r_1-r_0)=p\ip D_A\le|D_A|$, because $r_1-r_0=D_A-D_B$. If it is negative, the value is $p\ip D_B\le|D_B|$. On the other hand every motion has $J\ge\max(|D_A|,|D_B|)$. So the value is $\max(|D_A|,|D_B|)$, and a robot whose displacement attains it must go straight at unit speed.
+
+It remains to exclude that a maximizer with $|p|<1$ gives the value $|D_A|$. Then $A$ would have a constant unit velocity $u$. By \eqref{vel}, $u\ip\nu=p\ip\nu$ for all normals on the arc, so $u=p$, against $|p|<1$. The same holds for $B$. \hfill\rule{1.2ex}{1.2ex}
+
+\textbf{Proof of Proposition~\ref{all}.} Let $J^*$ be the optimal value and take an optimal motion in time $J^*$. By Theorem~\ref{red} there is an optimal lift with path lengths at most $L_A$ and $L_B$. By Theorem~\ref{mk} its path lengths are $J^*$. So $L_A=L_B=J^*$, and both speeds are one almost everywhere. This holds for all optimal motions in time $J^*$. Now let $t_1<t_2$ be such that the segment $[r(t_1),r(t_2)]$ is clear. If on $[t_1,t_2]$ both robots move straight and simultaneously instead, the motion remains optimal. By what was just shown the new path pieces are not shorter, so the given ones were already straight, and $\dot a,\dot b$ are constant on $[t_1,t_2]$. We call this property (S).
+
+If $r(t_1)=r(t_2)$, then $r$ is constant in between by (S). So $r$ is injective apart from pauses. On an open time interval with $|r|>2$ the velocities are constant by (S), and $r$ runs on a line. Such an interval cannot lie between two times with $|r|=2$, since the segment between two points of the circle is inside $K$. The circle is met, since the chord is blocked. So $r$ consists of a segment from $r_0$ to a point $k$ of the circle, a monotone run on the circle from $k$ to $k'$, and a segment from $k'$ to $r_1$; each part may be trivial.
+
+If $k=k'$ and $r_0,r_1\ne k$, then both segments avoid $\inn K$ and lie on the outer side of the tangent at $k$, so points on them are joined by clear segments, and $r$ is straight by (S), against the blocked chord. If $k=k'$ is $r_0$ or $r_1$, then $r$ is the chord, which is blocked. So $k\ne k'$. Suppose that the segment $[r_0,k]$ is nontrivial and does not touch the circle at $k$ as a tangent whose direction is continued by the run on the circle. Then a point of the segment near $k$ is joined by a clear segment to points of the run shortly after $k$. By (S) $r$ is straight there, but it contains two points of the circle, a contradiction. The same holds at $k'$. As $r$ is injective, the run on the circle turns by less than $2\pi$. A tangent segment from $r_0$, an arc of less than $2\pi$ and a tangent segment to $r_1$ with continuous direction are determined by the orientation of the arc, so this is a route. Theorem~\ref{mk}(b) and (c) apply. \hfill\rule{1.2ex}{1.2ex}
+
+\section{MinMax on a route}
+
+\textbf{The pointwise minimum.} For $0\le\theta\le1$, $|p|\le1$ and $e\in\R^2$,
+\begin{equation}\label{sion}
+\inf_y\ \bigl[\theta|y+e|+(1-\theta)|y|-p\ip y\bigr]=h_{p,\theta}(e).
+\end{equation}
+Indeed the bracket is the maximum of $w\ip e+(w+q-p)\ip y$ over the compact convex set $|w|\le\theta$, $|q|\le1-\theta$. By Sion's minimax theorem the infimum and the maximum can be exchanged. The infimum over $y$ is $-\infty$ unless $w+q=p$, which leaves $w\in D(p,\theta)$. The set $D(p,\theta)$ is not empty, as it contains $\theta p$. For $|p|>1$ it is empty and the infimum is $-\infty$.
+
+\textbf{Part (a).} For every lift, \eqref{sion} gives $\max(L_A,L_B)\ge\theta L_A+(1-\theta)L_B\ge p\ip D_B+\int h_{p,\theta}(n)\,ds$; in pauses $|\dot b|-p\ip\dot b\ge0$ is used. For the converse let
+\[ W(c,\xi,\eta)=\inf_y\max\Bigl(\int|y+n|\,ds-\xi,\ \int|y|\,ds-\eta\Bigr),\qquad \int y\,ds=c . \]
+$W$ is convex and finite on $\R^4$, hence continuous and equal to its biconjugate. In the conjugate at $(p,-\theta_1,-\theta_2)$ substitute $\xi'=\int|y+n|-\xi$ and $\eta'=\int|y|-\eta$. The supremum over $\xi',\eta'$ of $\theta_1\xi'+\theta_2\eta'-\max(\xi',\eta')$ is $0$ if $\theta_1,\theta_2\ge0$ and $\theta_1+\theta_2=1$, and $\infty$ otherwise. With $\theta_1=\theta$ the conjugate is therefore
+\[ \sup_y\int\bigl(p\ip y-\theta|y+n|-(1-\theta)|y|\bigr)ds . \]
+For $|p|<1$ the function in \eqref{sion} is at least $(1-|p|)|y|-\theta$ for $e=n$ and at most $\theta$ at $y=0$. So its minimizers form a compact convex set in a fixed ball, and the one of least norm is a bounded Borel function of $n$. Hence the negative conjugate equals $\int h_{p,\theta}(n)\,ds$ for $|p|<1$. The set $D(p,\theta)$ depends continuously on $(p,\theta)$ in the Hausdorff metric: where it has interior this is clear, and near the points with $\theta\in\{0,1\}$ or $|p|=1$ it shrinks to the single point $\theta p$. So the function in \eqref{fmm} is continuous on its compact domain. As before, the supremum of the closed concave dual function is approached from $|p|<1$, so it is the maximum in \eqref{fmm}, and it equals $W(D_B,0,0)$. The minimum is attained as before.
+
+\textbf{Part (b).} Let $(p,\theta)$ be a maximizer. If $\theta=0$, the value is $p\ip D_B\le|D_B|$. If $\theta=1$, then $D(p,\theta)=\{p\}$ and the value is $p\ip D_A\le|D_A|$. If $|p|=1$, then $D(p,\theta)=\{\theta p\}$ and the value is $\theta\,p\ip D_A+(1-\theta)\,p\ip D_B\le\max(|D_A|,|D_B|)$. So let $0<\theta<1$ and $|p|<1$. For an optimal lift all inequalities above are equalities. Hence $\theta L_A+(1-\theta)L_B=\max(L_A,L_B)$, which gives $L_A=L_B$, and in pauses both robots rest.
+
+The set $D=D(p,\theta)$ is an intersection of two discs and has interior points. So it is strictly convex and has exactly one support point $w=w(n)$ in each direction $n$. Put $q=p-w$. Equality in \eqref{sion} means: either $\dot a=0$ or $w=\theta\dot a/|\dot a|$, and either $\dot b=0$ or $q=(1-\theta)\dot b/|\dot b|$. Hence if $|q|<1-\theta$, then $B$ rests, and if $|w|<\theta$, then $A$ rests. If $|w|=\theta$ and $|q|=1-\theta$, then $w$ lies on both circles that bound the two discs.
+
+\textit{Regular case: the two circles are different.} They have at most two common points. If they touch from inside, the common point belongs to a single direction $n$, and if one disc lies inside the other without contact, one robot always rests. At each common point the directions of $\dot a$ and $\dot b$ are fixed. So the circle of directions $n$ is divided into at most four intervals in cyclic order, at most two on which $B$ rests or $A$ rests and at most two that belong to the common points. Along $\gamma$ the direction $n$ turns monotonically by less than $2\pi$ in total. So $\gamma$ splits into at most five parts. Where one robot rests, the other one has velocity $\dot r$ or $-\dot r$ and runs along a translate of the part or of its reflection.
+
+\textit{Exceptional case: the two circles coincide.} Then $p=0$ and $\theta=\half$, the value is $\ell/2$, and $w=\half n$, $q=-\half n$. The optimal lifts are exactly those with $da/ds=\lambda n$ and $db/ds=-(1-\lambda)n$, where $0\le\lambda(s)\le1$ is measurable with
+\begin{equation}\label{mom}
+\int_0^\ell\lambda\,ds=\ell/2,\qquad\int_0^\ell\lambda\,n\,ds=D_A .
+\end{equation}
+By part (a) such a $\lambda$ exists. We show that one exists that takes only the values $0$ and $1$ and changes at most eight times. Let $Z\subset\R^3$ be the compact convex set of all moment vectors $\int\lambda\,(1,n)\,ds$ with $0\le\lambda\le1$. If the vector in \eqref{mom} is on the boundary of $Z$, there is $(c_0,c)\ne0$ such that $\lambda$ maximizes $\int\lambda\,(c_0+c\ip n)\,ds$. Let $g(s)=-(c_0+c\ip n(s))$ in this case. If it is in the interior of $Z$, minimize $\int\lambda\sin(2\tau)\,ds$ under the constraints \eqref{mom}, where $\tau(s)$ is the angle of $n(s)$. A minimizer exists by weak compactness, and since the constraint vector is in the interior there are multipliers $c_0,c$ such that it minimizes $\int\lambda g\,ds$ with $g=\sin2\tau-c_0-c\ip n$. In both cases $\lambda=1$ almost everywhere where $g<0$, and $\lambda=0$ where $g>0$. As a function of $\tau$, $g$ is a trigonometric polynomial of degree at most two and not identically zero. So it has at most four zeros on the arc, where $\tau$ is strictly monotone and turns by less than $2\pi$. Thus the arc splits into at most five parts with constant $\lambda\in\{0,1\}$. On each of the two tangent segments $n$ is constant, so we may rearrange $\lambda$ there to be first $1$ and then $0$ without changing \eqref{mom}. This gives at most nine parts, on each of which one robot rests. \hfill\rule{1.2ex}{1.2ex}
+
+\section{FlowTime}
+
+\textit{Proof of Theorem~\ref{fl}.} Take a motion with speeds at most one and let $T_A,T_B$ be the arrival times, that is, the times after which $A$ and $B$ stay at their goals. Let $T_A\le T_B$ and $y=b(T_A)$. Then $T_A\ge M(a_0,b_0;a_1,y)$, and since $A$ rests afterwards, $T_B-T_A\ge d(y,b_1)$. Hence
+\[ T_A+T_B=2T_A+(T_B-T_A)\ge2M(a_0,b_0;a_1,y)+d(y,b_1). \]
+Conversely, for every allowed $y$ an optimal Makespan motion to $(a_1,y)$ followed by a shortest path of $B$ has $T_A\le M$ and $T_B\le M+d$. So the infimum of FlowTime is the smaller of the infima of \eqref{fflow} and its mirror image. It is attained: in a minimizing sequence all arrival times are bounded, a subsequence of the motions converges uniformly with converging arrival times, the limit is collision-free and has speeds at most one, and in the limit each robot stays at its goal after the limit of its arrival times. For a minimizing motion with $T_A\le T_B$ all inequalities above are equalities, so $y=b(T_A)$ attains the minimum, and the motion has the stated form. The minimum in \eqref{fflow} exists for each order separately: the same compactness argument shows that the function of $y$ is lower semicontinuous, and it is at least $2|y-b_0|$. \hfill\rule{1.2ex}{1.2ex}
+
+\begin{proposition}\label{net}
+For discs the function minimized in \eqref{fflow} is Lipschitz in $y$ with constant $3\pi/2$.
+\end{proposition}
+\begin{proof}
+Let $y,y'$ be allowed and $|y-y'|=\delta$. If the segment between them enters the open disc of radius $2$ about $a_1$, replace the chord, of length $c\le\delta$, by the shorter arc. Its length is $4\arcsin(c/4)\le\pi c/2$. So $B$ can move from $y$ to $y'$ with $A$ at rest on a path of length at most $\pi\delta/2$. Appending this path changes $M$ and $d$ by at most $\pi\delta/2$ each, and $M$ enters twice.
+\end{proof}
+
+The function is at least $2|y-b_0|$, so only a bounded set of $y$ matters. A finite net of allowed points, used for both orders, therefore gives FlowTime with any prescribed accuracy. We have no closed description of the best $y$.
+
+\section{Examples}\label{ex}
+
+\textbf{Swap of touching discs.} Here $C=0$ and each route is a half circle of radius $2$, so $\ell=2\pi$. In \eqref{fmk} the choice $p=0$ gives $\pi$, and in \eqref{fmm} $p=0$, $\theta=\half$ gives $\pi$. Rotating both discs about their common midpoint attains both. This motion also gives FlowTime $2\pi$. That is optimal, because each arrival time is at least the path length, and by Theorem~\ref{red} with $F=|u-w|$ the relative path, hence $L_A+L_B$, is at least $2\pi$ long.
+
+\textbf{A crossing.} Let $a_0=(0,0)$, $b_0=(4,0)$, $a_1=(4,3)$, $b_1=(0,3)$. If $A$ goes straight first and $B$ straight afterwards, the discs do not collide, since the relative segments pass the origin at distance $12/5$. So MinMax is $5$, although the chord is blocked. For Makespan the two routes are mirror images; the formula gives $5.63537$ with $|p|=0.674$. FlowTime is about $11.1030$. Figure~\ref{fig} shows the Makespan motion.
+
+\textbf{An instance from the literature.} In \cite[Fig.~20]{DE} disc $A$ moves from $(-2,0)$ to $(2,0)$, and $B$ starts and ends at $(0,0)$. The best motion given there, in which $A$ follows a numerically optimized circular arc, has makespan $4.16\ldots$; the authors state that they have no proof of optimality. Formula \eqref{fmk} gives $4.15666$ with $|p|=0.838$ on both routes, which are mirror images. According to \cite{WA}, J.~Stade has shown (personal communication, 2026) that the optimal motion of this instance contains no circular arc. This agrees with \eqref{vel}: the routes are half circles, and with $\kappa=|p|$ and $\psi$ as in Section~2 the paths have curvature $\sqrt{1-\kappa^2\sin^2\psi}\pm\kappa\cos\psi$ up to sign, which is constant on no interval for $0<\kappa<1$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\linewidth]{figure.pdf}
+\caption{The crossing example. Left: optimal Makespan motion computed from \eqref{vel}. The discs $A$ (solid) and $B$ (dashed) are drawn at five equidistant times. Each path is a segment, a curve and a segment. Right: the relative position $a-b$ runs along the route tangent--arc--tangent around the disc $K$ of radius $2$; the dashed chord is blocked.}
+\label{fig}
+\end{figure}
+
+\section{Numerical checks}
+
+The proofs above do not depend on computations. The accompanying programs test the results in three ways, in double precision except for the first one.
+
+\textbf{Lemma~\ref{mat}} is checked with exact fractions on 200 random convex chains, including the signs, the column sums and the equation $e=Pd$.
+
+\textbf{Independent search.} For 20 instances a second program, which shares no code with the formulas and does not use relative routes, optimizes the waypoints of both robots directly in the four-dimensional configuration space. An augmented Lagrangian method keeps each step outside $K$; steps that touch $K$ are halved twice. The start values go around $K$ on either side. The motions found are checked to be collision-free, up to rounding, and their costs are evaluated without smoothing, so they are upper bounds for the optimum. Table~\ref{tab} compares them with the formulas. In no case did the search find a value below the formula by more than $10^{-6}$. The excess is at most $0.14\%$ of the value. In the example of the near swap the excess for Makespan falls from $3.1\cdot10^{-2}$ to $7.0\cdot10^{-3}$ and $1.8\cdot10^{-3}$ under the two refinements, as expected for polygons around a circle.
+
+\textbf{Explicit motions.} For the 18 instances whose Makespan exceeds the straight bound by more than $10^{-7}$, integrating \eqref{vel} from the start with the computed $p$ ends within $10^{-4}$ of the goal, and both speeds are one up to rounding.
+
+The FlowTime column is the result of a local search for $y$ from several start points. It was not certified with Proposition~\ref{net}, so it is an upper bound for \eqref{fflow} as well. An independent lower bound for FlowTime is the value for MinSum. The dual maximizations use the ellipsoid method and Gauss quadrature on the arc.
+
+\begin{table}[t]
+\centering\small
+\caption{Formula values and, below $\Delta$, the excess of the independent search in units of $10^{-4}$. ``Straight'' is $\max(|D_A|,|D_B|)$. The first 16 instances are unit discs; the last four are convex polygons $K$, three of them without central symmetry.}
+\label{tab}
+\medskip
+\begin{tabular}{lrrrrrrrr}
+instance & straight & $\half$\,MinSum & MinMax & $\Delta$ & Makespan & $\Delta$ & FlowTime & $\Delta$\\
+\hline
+crossing & 5.0000 & 5.0000 & 5.0000 & 0.0 & 5.6354 & 9.8 & 11.1030 & 15.6\\
+near swap & 2.0200 & 3.1435 & 3.1435 & 16.2 & 3.1435 & 17.7 & 6.2869 & 83.7\\
+random 1 & 2.9130 & 2.6106 & 2.9130 & 0.0 & 2.9376 & 6.2 & 5.2625 & 13.6\\
+random 2 & 3.4204 & 3.8926 & 3.8926 & 3.3 & 3.9026 & 4.4 & 7.7952 & 11.2\\
+random 3 & 3.0270 & 3.4369 & 3.4369 & 4.6 & 3.5046 & 8.3 & 6.9367 & 22.1\\
+random 4 & 3.0184 & 2.9997 & 3.1046 & 3.8 & 3.1781 & 8.2 & 6.2513 & 30.4\\
+random 5 & 2.6520 & 2.6527 & 2.6643 & 1.7 & 2.8874 & 4.4 & 5.7283 & 12.2\\
+random 6 & 3.6211 & 3.9598 & 3.9623 & 7.7 & 3.9895 & 7.2 & 7.9272 & 17.6\\
+random 7 & 3.6091 & 3.2808 & 3.6157 & 0.6 & 3.6568 & 6.8 & 6.5935 & 14.4\\
+random 8 & 3.3560 & 3.8579 & 3.8579 & 5.1 & 3.8671 & 6.7 & 7.7158 & 14.5\\
+random 9 & 4.1000 & 3.7764 & 4.1071 & 0.8 & 4.1276 & 5.7 & 7.7704 & 28.9\\
+random 10 & 2.9108 & 3.4150 & 3.4150 & 5.9 & 3.6894 & 10.4 & 7.2018 & 22.5\\
+random 11 & 4.4126 & 4.2201 & 4.4422 & 1.7 & 4.4792 & 6.2 & 8.4423 & 13.4\\
+random 12 & 3.2846 & 3.4900 & 3.4940 & 5.4 & 3.5068 & 5.6 & 6.9828 & 10.9\\
+one straight & 6.0208 & 4.7003 & 6.0208 & 0.0 & 6.0208 & 0.0 & 9.9149 & 19.9\\
+clear chord & 4.1231 & 3.1796 & 4.1231 & 0.0 & 4.1231 & 0.0 & 6.3592 & 0.0\\
+triangle & 2.8010 & 2.5972 & 2.8201 & 0.4 & 2.8389 & 2.2 & 5.5093 & 14.0\\
+quadrilateral & 2.8518 & 2.8371 & 2.8906 & 0.4 & 2.9455 & 1.9 & 5.8530 & 10.3\\
+square & 3.1200 & 3.0985 & 3.1200 & 0.0 & 3.2477 & 1.7 & 6.4887 & 2.5\\
+pentagon & 2.8126 & 3.0801 & 3.0822 & 4.2 & 3.0921 & 2.2 & 6.1638 & 1.9\\
+\end{tabular}
+\end{table}
+
+The table also shows that MinMax is not simply the larger of its two evident lower bounds, the longest displacement and half of MinSum: in the row ``random 5'' these are $2.6520$ and $2.6527$, while MinMax is $2.6643$.
+
+\section{What is answered and what is not}\label{limits}
+
+\textbf{Makespan} (discs): in the blocked case either one robot has to run straight, or every optimal motion is given by \eqref{vel} with two parameters from \eqref{stat}, on the better of two routes. In the clear case the value is the straight bound. We consider this a characterization. In the first case the motion of the other robot is not unique and is not described further. We give no rule in advance for which route is better; both values have to be compared.
+
+\textbf{MinMax} (discs): the value is a concave maximum in three variables, and the shape of an optimal motion is known, but its breakpoints are obtained from the maximizer and not listed by cases. The bound of nine parts is not claimed to be sharp. The list for MinSum in \cite{KL1} is more explicit.
+
+\textbf{FlowTime}: only a reduction to Makespan and a minimization over one point $y$ is given. We do not know whether the function of $y$ has further structure; a local search can miss its minimum. A reader may well regard the question for FlowTime as still open in this respect.
+
+\textbf{General convex robots}: Theorem~\ref{red}, the value formulas, Theorem~\ref{mk}(b) and Theorem~\ref{fl} hold. The dichotomy in Theorem~\ref{mk}(c) and Theorem~\ref{mm}(b) are proved for discs only.
+
+There are no obstacles, no rotations, no bounds on acceleration, and only two robots. The reduction uses the plane essentially. Apart from the case of permanent contact (Section~1) we found no earlier solution in a search of public sources up to 24 December 2026, which does not prove that there is none.
+
+\textbf{Use of AI.} Proofs, programs and text were produced with heavy use of AI systems. Three separate AI reviews re-derived the proofs; the first covered the reduction, whose limit step it only read, and the Makespan and FlowTime formulas; the second covered a nearly final version of all proofs except that of Proposition~\ref{all}, which it proposed in outline; the third covered all proofs, including that of Proposition~\ref{all}, but not the passages on rods and on the instance from \cite{DE}, which were added on its advice. No human expert and no journal has reviewed them.
+
+\begin{thebibliography}{99}\small
+\bibitem{AH} M. Abrahamsen, D. Halperin. Ten problems in geobotics. \textit{Computing in Geometry and Topology} 5(1), 10:1--10:34, 2026. arXiv:2408.12657.
+\bibitem{KL1} D. Kirkpatrick, P. Liu. Characterizing minimum-length coordinated motions for two discs. arXiv:1607.04005, 2016.
+\bibitem{KL2} D. Kirkpatrick, P. Liu. Minimum-length coordinated motions for two convex centrally-symmetric robots. arXiv:2503.02010, 2025.
+\bibitem{BE} S. de Berg, J. Gudmundsson, P. Kramer, C. Rieck, S. Wong. Simplified algorithms and improved bounds for motion planning. arXiv:2603.16510, 2026.
+\bibitem{SQ} P. K. Agarwal, M. de Berg, B. Holmgren, A. Steiger, M. Struijs. Optimal motion planning for two square robots in a rectilinear environment. arXiv:2601.19147, 2026.
+\bibitem{ES} G. Esteban, D. Halperin, V. Ru\'iz, V. Sacrist\'an, R. I. Silveira. Shortest coordinated motions for square robots. \textit{Autonomous Robots}, 2025. doi:10.1007/s10514-025-10198-4.
+\bibitem{DE} E. D. Demaine, S. P. Fekete, P. Keldenich, H. Meijer, C. Scheffer. Coordinated motion planning: reconfiguring a swarm of labeled robots with bounded stretch. \textit{SIAM J. Comput.} 48(6), 1727--1762, 2019. Figure number from arXiv:1801.01689.
+\bibitem{WA} D. Halperin (session chair), H. Erickson (scribe). WAFR 2026 open problems session, Problem 2: Minimizing makespan in multi-robot coordination. Released 17 June 2026, updated 25 August 2026. algorithmic-robotics.org.
+\bibitem{CI} Y.-B. Chen, D. J. Ierardi. Time-optimal trajectories of a rod in the plane subject to velocity constraints. \textit{Algorithmica} 18, 165--197, 1997.
+\bibitem{CSY} Z. Chen, I. Suzuki, M. Yamashita. Time-optimal motion of two omnidirectional robots carrying a ladder under a velocity constraint. \textit{IEEE Trans. Robotics and Automation} 13(5), 721--729, 1997.
+\bibitem{HPS} J. Hu, M. Prandini, S. Sastry. Optimal coordinated motions of multiple agents moving on a plane. \textit{SIAM J. Control Optim.} 42(2), 637--668, 2003.
+\bibitem{KTD} J. Kamm, A. Terpin, R. D'Andrea. A complete analytical characterization of optimal collision-free motion for two robots. arXiv:2610.41558, 2026.
+\end{thebibliography}
+\end{document}
