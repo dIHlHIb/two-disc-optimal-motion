@@ -37,17 +37,38 @@ def chord_clear(r0, r1, K):
     return hi - lo <= 1e-12
 
 
+def disc_arc(r0, r1, side):
+    """Route around the disc of radius 2: polar angle at which its arc begins, and the angle it turns.
+    side is 1 for counterclockwise and -1 for clockwise."""
+    t0, t1 = atan2(r0[1], r0[0]), atan2(r1[1], r1[0])
+    s0, s1 = (acos(min(1, 2 / hypot(*r))) for r in (r0, r1))
+    return t0 + side * s0, (side * (t1 - t0)) % (2 * pi) - s0 - s1
+
+
+def keep_vertex(hull, q):
+    """Insert q into the edge of the closed polygon hull that contains it, unless q is a vertex already."""
+    if q in hull:
+        return hull
+    best = None
+    for i, (a, b) in enumerate(zip(hull, hull[1:] + hull[:1])):
+        x, y = b[0] - a[0], b[1] - a[1]
+        t = min(1, max(0, ((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y)))
+        d = hypot(a[0] + t * x - q[0], a[1] + t * y - q[1])
+        if best is None or d < best[0]:
+            best = d, i + 1
+    if best[0] > 1e-9:
+        raise ValueError('relative position %r is inside K' % (q,))
+    return hull[:best[1]] + [q] + hull[best[1]:]
+
+
 def chains(r0, r1, K='disc', panels=6):
     """The straight chain if the chord is clear, else the two boundary chains of conv(K, r0, r1)."""
     if chord_clear(r0, r1, K):
         return [segment(r0, r1)]
     if K == 'disc':
         out = []
-        t0, t1 = atan2(r0[1], r0[0]), atan2(r1[1], r1[0])
-        s0, s1 = (acos(min(1, 2 / hypot(*r))) for r in (r0, r1))
         for side in (1, -1):
-            turn = (side * (t1 - t0)) % (2 * pi) - s0 - s1
-            begin = t0 + side * s0
+            begin, turn = disc_arc(r0, r1, side)
             on = lambda x: (2 * cos(begin + side * x), 2 * sin(begin + side * x))
             c = segment(r0, on(0))
             h = turn / panels / 2
@@ -67,6 +88,8 @@ def chains(r0, r1, K='disc', panels=6):
                 part.pop()
             part.append(p)
         hull += part[:-1]
+    for q in (tuple(r0), tuple(r1)):        # the hull drops an endpoint that lies inside an edge
+        hull = keep_vertex(hull, q)
     i = hull.index(tuple(r0))
     hull = hull[i:] + hull[:i]
     j = hull.index(tuple(r1))
@@ -170,7 +193,9 @@ def lengths_chain(chain, dA, dB, kind, tol=1e-9):
 
 
 def optimum(kind, a0, b0, a1, b1, K='disc', tol=1e-9):
-    """Optimal value of 'makespan', 'minmax' or 'minsum' (minimum over the admissible chains)."""
+    """Optimal value of 'makespan', 'minmax' or 'minsum' (minimum over the admissible chains).
+    tol does not cover the fixed quadrature on the arc. For touching discs with |p| close to 1 its error in
+    the makespan can be about 1e-4; for the instances in data/ it is below 1e-6."""
     r0, r1 = (a0[0] - b0[0], a0[1] - b0[1]), (a1[0] - b1[0], a1[1] - b1[1])
     dA, dB = (a1[0] - a0[0], a1[1] - a0[1]), (b1[0] - b0[0], b1[1] - b0[1])
     if chord_clear(r0, r1, K):
@@ -238,20 +263,100 @@ def flowtime(a0, b0, a1, b1, K='disc'):
     return best
 
 
-def makespan_motion(a0, b0, a1, b1, K='disc'):
-    """Explicit optimal motion for |p| < 1: list of (time, a, b), or None if one robot goes straight."""
-    r0, r1 = (a0[0] - b0[0], a0[1] - b0[1]), (a1[0] - b1[0], a1[1] - b1[1])
-    dA, dB = (a1[0] - a0[0], a1[1] - a0[1]), (b1[0] - b0[0], b1[1] - b0[1])
-    v, p, c = min((makespan_chain(c, dA, dB, 1e-12) + (c,) for c in chains(r0, r1, K, 40)), key=lambda z: z[0])
-    if v < max(hypot(*dA), hypot(*dB)) + 1e-7:
-        return None
-    t, a, b, out = 0.0, a0, b0, [(0.0, a0, b0)]
-    for nx, ny, w in c:
+def arc_step(p, side, g, x):
+    """Time and midpoint displacement while the relative position runs on the circle of radius 2 from the
+    polar angle g through the angle x (Gauss quadrature of the optimal velocities for the parameter p)."""
+    t = mx = my = 0.0
+    for z, w in GL4:
+        h = g + side * x / 2 * (1 + z)
+        nx, ny = -side * sin(h), side * cos(h)
         k = p[1] * nx - p[0] * ny
         s = sqrt(1 - k * k)
-        mx, my = -ny * k / s / 2, nx * k / s / 2          # midpoint velocity per unit relative arclength
-        a = (a[0] + w * (mx + nx / 2), a[1] + w * (my + ny / 2))
-        b = (b[0] + w * (mx - nx / 2), b[1] + w * (my - ny / 2))
-        t += w / s / 2
-        out.append((t, a, b))
-    return out
+        t += x * w / s / 2
+        mx -= x * w * ny * k / s / 2
+        my += x * w * nx * k / s / 2
+    return t, mx, my
+
+
+class Motion(list):
+    """List of samples (time, a, b) that lie on the motion, up to quadrature error.
+
+    Between two samples on an arc both paths are curved. Joining such samples by straight lines makes the
+    robots overlap slightly. Use at(t), which follows the arc and keeps the relative position outside
+    the interior of K up to rounding."""
+
+    def __init__(self, samples, arcs, p, side):
+        super().__init__(samples)
+        self.arcs, self.p, self.side = arcs, p, side    # arcs[i]: None for a segment, else (angle, turn)
+
+    def at(self, t):
+        """Positions (a, b) at time t."""
+        if t <= self[0][0]:
+            return self[0][1:]
+        if t >= self[-1][0]:
+            return self[-1][1:]
+        i = next(j for j in range(len(self) - 1) if self[j + 1][0] >= t)
+        (s, a, b), (u, c, d) = self[i:i + 2]
+        if self.arcs[i] is None:
+            f = (t - s) / (u - s)
+            return tuple(tuple(x + f * (y - x) for x, y in zip(*z)) for z in ((a, c), (b, d)))
+        g, turn = self.arcs[i]
+        x = turn * (t - s) / (u - s)
+        for _ in range(30):                             # Newton steps for the angle reached at time t
+            k = self.p[0] * cos(g + self.side * x) + self.p[1] * sin(g + self.side * x)
+            step = (arc_step(self.p, self.side, g, x)[0] - (t - s)) * sqrt(1 - k * k)
+            x = min(turn, max(0.0, x - step))
+            if abs(step) < 1e-15:
+                break
+        _, mx, my = arc_step(self.p, self.side, g, x)
+        m = ((a[0] + b[0]) / 2 + mx, (a[1] + b[1]) / 2 + my)
+        e = (cos(g + self.side * x), sin(g + self.side * x))
+        return (m[0] + e[0], m[1] + e[1]), (m[0] - e[0], m[1] - e[1])
+
+
+def makespan_motion(a0, b0, a1, b1, K='disc', panels=40):
+    """Explicit optimal motion for |p| < 1 as a Motion, or None if one robot goes straight or p is too inexact.
+
+    The samples are the start, the ends of all segments and the ends of equal parts of the arc. The
+    parameter p is computed numerically, so the last sample misses the goal by a small error. For polygons
+    the maximum can be at |p| = 1 although no robot goes straight. Then p does not determine the motion,
+    the velocities do not lead to the goal, and the result is None as well (error above 0.001). The same
+    can happen for discs that touch at the start or goal when |p| is close to 1: there the motion exists,
+    but the numerical p is not accurate enough."""
+    r0, r1 = (a0[0] - b0[0], a0[1] - b0[1]), (a1[0] - b1[0], a1[1] - b1[1])
+    dA, dB = (a1[0] - a0[0], a1[1] - a0[1]), (b1[0] - b0[0], b1[1] - b0[1])
+    routes = chains(r0, r1, K, panels)
+    v, p, i = min((makespan_chain(c, dA, dB, 1e-12) + (i,) for i, c in enumerate(routes)), key=lambda z: z[0])
+    if v < max(hypot(*dA), hypot(*dB)) + 1e-7:
+        return None
+    side = 1 - 2 * i
+    out, arcs = [(0.0, tuple(a0), tuple(b0))], []
+
+    def add(t, mx, my, r, arc):
+        """Append the sample reached after time t with midpoint displacement (mx, my) and a - b = r."""
+        s, a, b = out[-1]
+        m = ((a[0] + b[0]) / 2 + mx, (a[1] + b[1]) / 2 + my)
+        out.append((s + t, (m[0] + r[0] / 2, m[1] + r[1] / 2), (m[0] - r[0] / 2, m[1] - r[1] / 2)))
+        arcs.append(arc)
+
+    def straight(edges):
+        for nx, ny, w in edges:
+            _, a, b = out[-1]
+            k = p[1] * nx - p[0] * ny
+            s = sqrt(1 - k * k)
+            add(w / s / 2, -w * ny * k / s / 2, w * nx * k / s / 2,
+                (a[0] - b[0] + w * nx, a[1] - b[1] + w * ny), None)
+    if K == 'disc':
+        begin, turn = disc_arc(r0, r1, side)
+        on = lambda x: (2 * cos(begin + side * x), 2 * sin(begin + side * x))
+        straight(segment(r0, on(0)))
+        for j in range(panels):
+            g = begin + side * turn * j / panels
+            add(*arc_step(p, side, g, turn / panels), on(turn * (j + 1) / panels), (g, turn / panels))
+        straight(segment(on(turn), r1))
+    else:
+        straight(routes[i])
+    _, a, b = out[-1]
+    if max(hypot(a[0] - a1[0], a[1] - a1[1]), hypot(b[0] - b1[0], b[1] - b1[1])) > 1e-3:
+        return None
+    return Motion(out, arcs, p, side)

@@ -50,6 +50,19 @@ This checks the central lemma in exact arithmetic, evaluates the formulas on 20 
 | `src/make_instances.py` | generates `data/instances.json` |
 | `src/figure.py` | draws the figure |
 | `tests/test_basic.py` | short tests: `python3 tests/test_basic.py` |
+| `lean/`, `check.sh`, `STATUS.md` | partial Lean proof, its check, and its exact scope |
+
+`makespan_motion` returns samples that lie on the optimal motion. Between two samples on an arc the motion is curved, and straight interpolation would make the discs overlap slightly. Its method `at(t)` gives the positions at any time and follows the arc. The function returns `None` if one robot goes straight and determines the time, and also if the motion computed from the numerical p misses the goal by more than 0.001. The second case occurs for polygons with the maximum at |p| = 1, and it can occur for discs that touch at the start or goal when |p| is close to 1, although an explicit motion exists there.
+
+## Lean verification
+
+The main theorems of the paper (Theorems 1, 2, 4 and 5) are **not** proved in Lean; only finite algebraic parts of their proofs are. Run `sh check.sh` with Lean 4.19.0 and Std. Lean proves the finite tridiagonal straightening and transfer step with common denominators, local Makespan and MinMax inequalities, and the FlowTime reduction under the stated cut and splice hypotheses. It does not certify the real-variable optimization, continuous geometry or numerical values. See [STATUS.md](STATUS.md).
+
+Two small theorems record errors of the first version of the programs. `Motion.Square.missing` checks an integer example in which the convex hull drops both endpoints of the relative motion. `Motion.Swap.cuts_disc` checks that straight interpolation of the first two samples of the touching swap makes the discs overlap.
+
+## Corrections of 25 December 2026
+
+For polygons, `chains` failed when an endpoint was inside a hull edge; the endpoints are now kept. `makespan_motion` returned intermediate sums of a quadrature that were not all points of the motion, and the figure program joined them by straight lines; the samples now lie on the motion, and `at(t)` keeps the distance between them. It could also return a motion that misses the goal by more than 0.001, for polygons when the maximum is at |p| = 1 and for touching discs when |p| is close to 1; it now returns `None`. In the paper, the proof that p is unique in Theorem 2(b) and the order of estimate and merging in the proof of Theorem 1 were corrected. No theorem, formula value or table entry changed. These corrections and the Lean part were made after the three reviews named below.
 
 ## How this was made
 

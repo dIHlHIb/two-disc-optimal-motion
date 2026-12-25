@@ -186,7 +186,8 @@ FINE = ((.003, 100, 100), (.001, 300, 150), (.0003, 300, 200), (.0001, 1000, 200
 def optimise(kind, a0, b0, a1, b1, K='disc', side=1, N=9, seed=0, levels=2):
     """kind: makespan, minmax, flowA (A arrives first) or flowB (B first); side: initial homotopy guess.
     Returns the costs after each refinement level (upper bounds, 1e9 if no collision-free motion was
-    produced at that level) and the last motion."""
+    produced at that level) and the last motion. Every step has to keep a positive margin during the search,
+    so start or goal positions in contact with K usually give 1e9."""
     if kind == 'flowB':
         neg = K if K == 'disc' else [(-x, -y) for x, y in K]
         v, path = optimise('flowA', b0, a0, b1, a1, neg, side, N, seed, levels)

@@ -15,7 +15,7 @@ from math import hypot
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'src'))
-from direct import optimise                                             # noqa: E402
+from direct import optimise, separation                                             # noqa: E402
 from formula import flowtime, makespan_motion, optimum                  # noqa: E402
 
 
@@ -71,15 +71,28 @@ def check_matrix(count=200):
 
 
 def explicit(I, K):
-    """Check the explicit makespan motion: end point, unit speeds, gap from K."""
+    """Check the explicit makespan motion: end point, speeds, and gap from K also between the samples.
+
+    The speeds are difference quotients in the middle of each piece longer than 0.001. The gap is the
+    smallest signed distance of a - b from K at nine times in each piece."""
     path = makespan_motion(I[0], I[1], I[2], I[3], K)
     if path is None:
         return None
     t, a, b = path[-1]
     err = max(hypot(a[0] - I[2][0], a[1] - I[2][1]), hypot(b[0] - I[3][0], b[1] - I[3][1]))
-    speed = max(abs(hypot(q[i][0] - p[i][0], q[i][1] - p[i][1]) - (q[0] - p[0]))
-                for p, q in zip(path, path[1:]) for i in (1, 2))
-    return dict(time=t, endpoint_error=err, speed_error=speed)
+    speed, gap = 0.0, 1e9
+    for (s, _, _), (u, _, _) in zip(path, path[1:]):
+        for k in range(9):
+            a, b = path.at(s + (u - s) * k / 8)
+            r = (a[0] - b[0], a[1] - b[1])
+            gap = min(gap, separation(r, r, K)[0])
+        if u - s > 1e-3:
+            e = min(2e-3, (u - s) / 8)
+            q = [path.at((s + u) / 2 + j * e) for j in (-2, -1, 1, 2)]
+            for i in (0, 1):
+                v = [(q[0][i][c] - 8 * q[1][i][c] + 8 * q[2][i][c] - q[3][i][c]) / 12 / e for c in (0, 1)]
+                speed = max(speed, abs(hypot(*v) - 1))
+    return dict(time=t, endpoint_error=err, speed_error=speed, gap=gap)
 
 
 def main():
@@ -119,8 +132,9 @@ def main():
     json.dump(rows, open(arg.out, 'w'), indent=1)
     ex = [r['explicit'] for r in rows if r['explicit']]
     if ex:
-        print('explicit makespan motions: %d, largest end point error %.1e, largest speed error %.1e'
-              % (len(ex), max(e['endpoint_error'] for e in ex), max(e['speed_error'] for e in ex)))
+        print('explicit makespan motions: %d, largest end point error %.1e, largest speed error %.1e, '
+              'smallest gap from K %.1e' % (len(ex), max(e['endpoint_error'] for e in ex),
+                                            max(e['speed_error'] for e in ex), min(e['gap'] for e in ex)))
     gaps = [(r[k]['direct'][-1] / r[k]['formula'] - 1) for r in rows for k in ('minmax', 'makespan', 'flowtime')]
     print('largest relative excess of the direct search: %.2e; values below the formula: %d; %.0f s'
           % (max(gaps), bad, time.time() - start))

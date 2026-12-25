@@ -62,20 +62,13 @@ class Canvas:
 path = makespan_motion((0, 0), (4, 0), (4, 3), (0, 3))
 T = path[-1][0]
 
-
-def at(t):
-    for (s, a, b), (u, c, d) in zip(path, path[1:]):
-        if u >= t:
-            f = (t - s) / (u - s)
-            return [tuple(p[i] + f * (q[i] - p[i]) for i in (0, 1)) for p, q in ((a, c), (b, d))]
-    return path[-1][1:]
-
-
+# The five disc positions are points of the motion itself. The curves are drawn as polygons through its
+# samples; on the page they differ from the true curves by much less than the line width.
 C = Canvas()
 S = 27.0
 left = lambda q: (48 + S * q[0], 52 + S * q[1])
 for k in range(5):
-    a, b = at(T * k / 4)
+    a, b = path.at(T * k / 4)
     for q, col, dash in ((a, BLUE, None), (b, RED, '3 2')):
         C.circle(*left(q), S, col, .6, dash)
         C.dot(*left(q), col)
