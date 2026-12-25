@@ -14,7 +14,7 @@ The paper is [paper/paper.pdf](paper/paper.pdf).
 
 ## Results
 
-1. **Reduction.** Every collision-free motion can be replaced by one whose relative position runs monotonically along one of two explicit convex curves (for discs: tangent, arc, tangent). The replacement increases neither path length nor the elapsed time, all at once. This holds for any two translating convex bodies.
+1. **Reduction.** Every collision-free motion can be replaced by one whose relative position runs monotonically along one of at most two explicit convex curves (for discs: tangent, arc, tangent). The replacement increases neither path length nor the elapsed time, all at once. This holds for any two translating convex bodies.
 2. **Makespan.** On each curve the optimum is the maximum of a concave function of two variables. Either one disc goes straight and determines the time, or both discs always move at full speed with explicit velocities that depend on two real parameters.
 3. **MinMax.** On each curve the optimum is the maximum of a concave function of three variables. Either it equals the longest displacement, or both paths have the same length and can be chosen to consist of finitely many segments and arcs.
 4. **FlowTime.** The optimum is a Makespan motion followed by a shortest path of one robot. What remains is a minimization over one point of the plane, for which we give no closed description.
@@ -27,7 +27,7 @@ The paper is [paper/paper.pdf](paper/paper.pdf).
 
 ## Limits
 
-- "Characterize" can be read in different ways. We consider Makespan characterized, except that when one disc runs straight and determines the time, the motion of the other disc is not unique and not described. We consider MinMax characterized up to the breakpoints that come from a maximizer, and FlowTime only reduced to a problem in two real variables.
+- "Characterize" can be read in different ways. We consider Makespan characterized, except that when one disc runs straight and determines the time, we do not characterize all motions of the other disc. We consider MinMax characterized up to the breakpoints that come from a maximizer, and FlowTime only reduced to a problem in two real variables.
 - No obstacles, no rotations, no acceleration bounds, two robots only.
 - The shape results (second half of 2 and 3) are proved for discs.
 - The numerical checks use floating point. The FlowTime values come from a local search and are not certified.
@@ -41,7 +41,7 @@ Python 3.8 or later, no packages:
 python3 run_all.py
 ```
 
-This checks the central lemma in exact arithmetic, evaluates the formulas on 20 instances, and compares them with a separate program that searches the four-dimensional configuration space directly and shares no code with the formulas. The search can only give upper bounds; it must never fall below the formula. The run fails if it does. It takes a few minutes at most on one core. `python3 run_all.py --full` uses one more refinement level and gives the numbers of the table in the paper (stored in `data/results.json`).
+This checks the central lemma in exact arithmetic, evaluates the formulas on 20 instances, and compares them with a separate program that searches the four-dimensional configuration space directly and shares no code with the formulas. A motion found by the search bounds the true optimum from above, up to rounding. The run fails if its value is more than 10⁻⁶ below our numerical value of the formula. For FlowTime that value comes from a local search itself, so such a failure can also mean that this search missed the minimum. It takes a few minutes at most on one core. `python3 run_all.py --full` uses one more refinement level and gives the numbers of the table in the paper (stored in `data/results.json`).
 
 | File | Content |
 |---|---|
