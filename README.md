@@ -1,3 +1,5 @@
+**PARTIAL Lean verification.** The continuous results below are claims of the paper. [STATUS.md](STATUS.md) lists the finite and conditional results checked in Lean.
+
 # Optimal motion of two disc robots: MinMax, Makespan, FlowTime
 
 Two unit discs move in the empty plane from start to goal positions without overlapping. Which joint motion is best? For the total path length (MinSum) this was solved by Kirkpatrick and Liu ([arXiv:1607.04005](https://arxiv.org/abs/1607.04005)). Abrahamsen and Halperin ask the same for three other measures (*Ten Problems in Geobotics*, Problem 2DiscsNoObstacles, [arXiv:2408.12657](https://arxiv.org/abs/2408.12657)):
@@ -56,7 +58,13 @@ This checks the central lemma in exact arithmetic, evaluates the formulas on 20 
 
 ## Lean verification
 
-The main theorems of the paper (Theorems 1, 2, 4 and 5) are **not** proved in Lean; only finite algebraic parts of their proofs are. Run `sh check.sh` with Lean 4.19.0 and Std. Lean proves the finite tridiagonal straightening and transfer step with common denominators, local Makespan and MinMax inequalities, and the FlowTime reduction under the stated cut and splice hypotheses. It does not certify the real-variable optimization, continuous geometry or numerical values. See [STATUS.md](STATUS.md).
+**PARTIAL.** Theorems 1, 2, 4 and 5 are each covered in part.
+
+- **Reduction.** `Motion.finiteReduction` treats finite paired moves in common integer units. The relative path starts on the negative horizontal ray from the viewpoint and ends on the positive ray. It must have a common exterior half-plane certificate for both ends of each edge, with positive wall constants. Two supported, ordered routes with the same endpoints, contact and safety data are supplied. Lean now constructs the subdivisions and ray crossings and gives a lift on one of the routes. A single lift preserves both total displacements and bounds every cost satisfying the stated `Measure` and `Gauge` laws after clearing the denominator.
+- **Makespan and MinMax.** The pointwise Makespan inequality uses a signed square comparison, including irrational roots. On fixed finite legs in rational frames, and only among competitors whose displacements and times or length bounds are integers in the chosen units, an interior stationary certificate with represented roots gives Makespan optimality and a unique schedule. Among the same integer competitors, a tight interior-weight lens certificate gives MinMax optimality, equal length totals and per-leg direction and rest conditions for every optimum in the model.
+- **FlowTime.** For trajectories on an ordered clock with composable reachability and attained shortest joint and solo times at each feasible meeting, Lean equates the deadline and meeting tests and shows that a minimum is attained on either side exactly when it is attained on the other.
+
+Constructing the routes from the bodies, continuous crossing and integration, compactness and passage to arcs, unrestricted optimization, continuous attainment and classification of optimal motions remain on paper. Lean does not certify the numerical values. Run `sh check.sh` with Python 3 and Lean 4.19.0 (core and Std). Use `lean` on PATH or set `LEAN` to the executable. See [STATUS.md](STATUS.md) for the precise models and assumptions.
 
 Two small theorems record errors of the first version of the programs. `Motion.Square.missing` checks an integer example in which the convex hull drops both endpoints of the relative motion. `Motion.Swap.cuts_disc` checks that straight interpolation of the first two samples of the touching swap makes the discs overlap.
 
@@ -66,7 +74,7 @@ For polygons, `chains` failed when an endpoint was inside a hull edge; the endpo
 
 ## How this was made
 
-Proofs, programs and text were produced with heavy use of AI systems. Three separate AI reviews re-derived the proofs: the first covered the reduction (it only read the limit step) and the Makespan and FlowTime formulas; the second covered a nearly final version of all proofs except that of Proposition 3, which it proposed in outline; the third covered all proofs, including that of Proposition 3, but not the text added after it on earlier work on Makespan. **No human expert and no journal has reviewed this work.** Corrections are welcome as issues.
+**dIHlHIb**. Proofs, programs and text were written with heavy use of AI systems. Three separate AI reviews re-derived the paper proofs before the corrections and the Lean work. The first covered the reduction (it only read the limit step) and the Makespan and FlowTime formulas. The second covered a nearly final version of all proofs except that of Proposition 3, which it proposed in outline. The third covered all proofs, including that of Proposition 3, but not the text added after it on earlier work on Makespan. An independent AI reader compared the added Lean statements with the text. **No human expert or journal has reviewed this work.** Corrections are welcome as issues.
 
 ## License
 
