@@ -117,7 +117,8 @@ def main():
         for kind in ('minmax', 'makespan', 'flowtime'):
             f = flowtime(*I, K=K) if kind == 'flowtime' else optimum(kind, *I, K=K)
             if kind == 'flowtime':
-                row['first'], row['y'], f = f[1], f[2], f[0]
+                # The meeting point can be rational. JSON records a display approximation.
+                row['first'], row['y'], f = f[1], list(map(float, f[2])), f[0]
             runs = []
             for k in (('flowA', 'flowB') if kind == 'flowtime' else (kind,)):
                 for side in (1, -1):

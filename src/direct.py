@@ -7,9 +7,13 @@ motion is re-checked for collisions, so every returned value is an upper bound f
 """
 from math import atan2, cos, hypot, pi, sin, sqrt
 import random
+from fractions import Fraction
+from operator import index
+from math import isfinite
+from struct import pack, unpack
 
 
-def separation(p, q, K):
+def _search_gap(p, q, K):
     """Signed gap of segment pq from K and its gradient with respect to p and q."""
     dx, dy = q[0] - p[0], q[1] - p[1]
     if K == 'disc':
@@ -39,6 +43,83 @@ def separation(p, q, K):
                 t = ((X[0] - p[0]) * dx + (X[1] - p[1]) * dy) / d / d
                 best = (s, ((1 - t) * nx, (1 - t) * ny), (t * nx, t * ny))
     return best
+
+
+def _ratio(x):
+    if hasattr(x, 'as_integer_ratio'):
+        a, b = x.as_integer_ratio()
+    elif hasattr(x, 'numerator'):
+        a, b = x.numerator, x.denominator
+    else:
+        return Fraction(index(x))
+    return Fraction(index(a), index(b))
+
+
+def _vec(p):
+    return tuple(map(_ratio, p))
+
+
+def _diff(a, b):
+    return tuple(x-y for x, y in zip(_vec(a), _vec(b)))
+
+
+def _polygon(K):
+    if isinstance(K, str) and K == 'disc':
+        return K
+    vertices = list(map(_vec, K))
+    return [v for i,v in enumerate(vertices) if v != vertices[i-1]]
+
+
+def _sign(p, q, K):
+    """Independent exact final test. Only the optimizer uses _search_gap alone."""
+    x, y = p
+    u, v = q
+    dx, dy = u-x, v-y
+    if K == 'disc':
+        if x*dx + y*dy >= 0:
+            s = x*x + y*y - 4
+        elif u*dx + v*dy <= 0:
+            s = u*u + v*v - 4
+        else:
+            s = (x*v - y*u)**2 - 4*(dx*dx + dy*dy)
+    else:
+        # Test all outward edge normals and both normals of pq.
+        gaps = []
+        for (a,b), (c,d) in zip(K, K[1:]+K[:1]):
+            if (a,b) != (c,d):
+                gaps.append(min((i-a)*(d-b) - (j-b)*(c-a) for i,j in (p,q)))
+        if dx or dy:
+            dots = [(a-x)*dy - (b-y)*dx for a,b in K]
+            gaps.extend((min(dots), -max(dots)))
+        s = max(gaps)
+    return (s > 0) - (s < 0)
+
+
+def separation(p, q, K):
+    """Exact gap sign. The gap size and search gradients are approximate."""
+    p, q, K = _vec(p), _vec(q), _polygon(K)
+    sign = _sign(p, q, K)
+    # Keep small relative differences even with a large common offset.
+    if K != 'disc':
+        K = [_diff(v, p) for v in K]
+        q, p = _diff(q, p), (0, 0)
+    try:
+        gap, g, h = _search_gap(p, q, K)
+    except (ZeroDivisionError, OverflowError):
+        gap, g, h = 0., (0., 0.), (0., 0.)
+    if not isfinite(gap):
+        gap = 0.
+    return sign * max(abs(float(gap)), 5e-324), g, h
+
+
+def _upper(x, square=False):
+    v = hypot(*x) if square else float(x)
+    target = sum(u*u for u in x) if square else x
+    while isfinite(v) and Fraction(v)**(2 if square else 1) < target:
+        v = unpack('>d', pack('>Q', unpack('>Q', pack('>d', v))[0]+1))[0]
+    if not isfinite(v):
+        raise OverflowError('cost outside the floating-point range')
+    return Fraction(v)
 
 
 def lbfgs(f, x, steps, memory=12):
@@ -96,18 +177,19 @@ def smooth_max(a, b, mu):
 
 def cost(kind, P, N1, K):
     """Unsmoothed cost and smallest gap of a piecewise linear motion."""
-    LA = LB = joint = tail = 0.0
-    worst = 1e9
+    LA = LB = joint = tail = Fraction(0)
+    worst = float('inf')
     for k, ((a, b), (c, d)) in enumerate(zip(P, P[1:])):
-        worst = min(worst, separation((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)[0])
-        A, B = hypot(c[0] - a[0], c[1] - a[1]), hypot(d[0] - b[0], d[1] - b[1])
+        worst = min(worst, separation(_diff(a, b), _diff(c, d), K)[0])
+        A, B = _upper(_diff(c, a), True), _upper(_diff(d, b), True)
         LA += A
         LB += B
         if k < N1:
             joint += max(A, B)
         else:
             tail += B
-    return (max(LA, LB) if kind == 'minmax' else 2 * joint + tail if kind == 'flowA' else joint), worst
+    value = max(LA, LB) if kind == 'minmax' else 2*joint+tail if kind == 'flowA' else joint
+    return float(_upper(max(value, LA, LB))), worst
 
 
 def solve(kind, P, N1, K, margin, schedule):
@@ -153,7 +235,7 @@ def solve(kind, P, N1, K, margin, schedule):
                 G[k + 1][i] += v
         for k in range(N):
             (a, b), (c, d) = P[k], P[k + 1]
-            s, g, h = separation((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)
+            s, g, h = _search_gap((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)
             z = lam[k] + rho * (margin - s)
             if z > 0:
                 total += z * z / 2 / rho
@@ -173,7 +255,7 @@ def solve(kind, P, N1, K, margin, schedule):
         P = unpack(x)
         for k in range(N):
             (a, b), (c, d) = P[k], P[k + 1]
-            s = separation((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)[0]
+            s = _search_gap((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)[0]
             lam[k] = max(0.0, lam[k] + rho * (margin - s))
     return P
 
@@ -185,13 +267,21 @@ FINE = ((.003, 100, 100), (.001, 300, 150), (.0003, 300, 200), (.0001, 1000, 200
 
 def optimise(kind, a0, b0, a1, b1, K='disc', side=1, N=9, seed=0, levels=2):
     """kind: makespan, minmax, flowA (A arrives first) or flowB (B first); side: initial homotopy guess.
-    Returns the costs after each refinement level (upper bounds, 1e9 if no collision-free motion was
+    Returns the costs after each refinement level (upper bounds, infinity if no collision-free motion was
     produced at that level) and the last motion. Every step has to keep a positive margin during the search,
-    so start or goal positions in contact with K usually give 1e9."""
+    so start or goal positions in contact with K usually give infinity."""
+    K = _polygon(K)
     if kind == 'flowB':
         neg = K if K == 'disc' else [(-x, -y) for x, y in K]
         v, path = optimise('flowA', b0, a0, b1, a1, neg, side, N, seed, levels)
         return v, [(b, a) for a, b in path]
+    # Floating search, followed by verification against the original
+    # endpoints and body. Preserve A's exact goal throughout its rest.
+    start, goal, body = (a0, b0), (a1, b1), K
+    a0, b0, a1, b1 = [tuple(map(float, v)) for v in (a0, b0, a1, b1)]
+    K = K if K == 'disc' else [tuple(map(float, v)) for v in K]
+    if K != 'disc' and any(v == K[i-1] for i, v in enumerate(K)):
+        raise ValueError('distinct vertices coincide at search precision')
     rnd = random.Random(seed)
     N1 = N * 2 // 3 if kind == 'flowA' else N
     r0, r1 = (a0[0] - b0[0], a0[1] - b0[1]), (a1[0] - b1[0], a1[1] - b1[1])
@@ -212,17 +302,19 @@ def optimise(kind, a0, b0, a1, b1, K='disc', side=1, N=9, seed=0, levels=2):
     for level in range(levels + 1):
         for margin in (1e-5, 1e-4, 1e-3):
             Q = solve(kind, P, N1, K, margin, FINE if level else COARSE)
-            v, worst = cost(kind, Q, N1, K)
+            actual = [start] + [(a if i < N1 else goal[0], b)
+                                for i, (a, b) in enumerate(Q[1:-1], 1)] + [goal]
+            v, worst = cost(kind, actual, N1, body)
             if worst >= 0:
                 break
         else:
-            v = 1e9
+            v = float("inf")
         out.append(v)
         if level == levels:
-            return out, Q
+            return out, actual if isfinite(v) else []
         P, M = [Q[0]], N1                       # halve every step that touches K
         for k, ((a, b), (c, d)) in enumerate(zip(Q, Q[1:])):
-            s = separation((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)[0]
+            s = _search_gap((a[0] - b[0], a[1] - b[1]), (c[0] - d[0], c[1] - d[1]), K)[0]
             if s < 3e-3:
                 P.append((((a[0] + c[0]) / 2, (a[1] + c[1]) / 2), ((b[0] + d[0]) / 2, (b[1] + d[1]) / 2)))
                 M += k < N1

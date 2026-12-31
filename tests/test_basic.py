@@ -3,10 +3,12 @@ import os
 import sys
 import unittest
 from math import cos, hypot, pi, sin
+from decimal import Decimal
+from fractions import Fraction as Q
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))
-from direct import optimise, separation                                  # noqa: E402
-from formula import chains, flowtime, length, makespan_motion, optimum   # noqa: E402
+from direct import optimise, separation, cost                                  # noqa: E402
+from formula import segment, solo, chains, chord_clear, flowtime, length, makespan_motion, optimum   # noqa: E402
 
 SWAP = ((-1, 0), (1, 0), (1, 0), (-1, 0))
 CROSS = ((0, 0), (4, 0), (4, 3), (0, 3))
@@ -15,6 +17,117 @@ DIAMOND = [(4, 0), (0, 3), (-4, 0), (0, -3)]
 
 
 class Basic(unittest.TestCase):
+    def test_stationary_disc(self):
+        self.assertAlmostEqual(flowtime((0, 0), (-3, 0), (0, 0), (-18, 0))[0], 15, 7)
+
+    def test_short_edge_and_contact(self):
+        h = 2.0 ** -42
+        body = [(-1, -1+h), (0, -1), (h, -1), (1, -1+h), (1, 1), (-1, 1)]
+        self.assertFalse(chord_clear((-2, 0), (2, 0), body))
+        self.assertTrue(chord_clear((-2, -1), (2, -1), body))
+        self.assertGreaterEqual(optimum('makespan', *SWAP, K=body), 5**.5 - 1e-9)
+        self.assertTrue(chord_clear((-1, 2), (1, 2), 'disc'))
+        self.assertFalse(chord_clear((-1, 2-h), (1, 2-h), 'disc'))
+
+    def test_positive_segments_and_scale(self):
+        for k in (-670, -54, 0, 600):
+            h = 2.**k
+            box = [(-h,-h), (h,-h), (h,h), (-h,h)]
+            p, q, o = (-4*h,0), (4*h,0), (0,0)
+            self.assertFalse(chord_clear(p,q,box))
+            self.assertLess(separation(p,q,box)[0], 0)
+            for route in chains(p,q,box):
+                self.assertEqual(len(route), 3)
+                self.assertAlmostEqual(length(route)/h, 2+2*10**.5, 12)
+            # B can reach (0,-h) before A reaches the square and wait.
+            for kind in ('makespan', 'minmax'):
+                value = optimum(kind,p,o,q,o,box,tol=h*1e-7)
+                self.assertGreaterEqual(value, 8*h)
+                self.assertAlmostEqual(value/h, 8, 6)
+            # A floor alone cannot recover this detour with a fixed midpoint.
+            v = optimum('makespan',(-2*h,0),(2*h,0),(2*h,0),(-2*h,0),box,tol=h*1e-7)
+            self.assertAlmostEqual(v/h, 1+10**.5, 7)
+        self.assertEqual(len(segment((0,0),(5e-324,0))),1)
+
+    def test_exact_predicates(self):
+        # An exact-ratio scalar with no built-in arithmetic.
+        class Ratio:
+            def __init__(self, x):
+                self.x = x
+            def as_integer_ratio(self):
+                return self.x, 1
+        for cast in (int, float, Q, Decimal, Ratio):
+            p, q = (cast(-30000),cast(1)), (cast(30000),cast(2))
+            self.assertFalse(chord_clear(p,q,'disc'))
+            self.assertLess(separation(p,q,'disc')[0], 0)
+        h = Q(1,2**100)
+        for body in ('disc', SQUARE):
+            self.assertFalse(chord_clear((-4,2-h),(4,2-h),body))
+            self.assertTrue(chord_clear((-4,2),(4,2),body))
+            self.assertTrue(chord_clear((-4,2+h),(4,2+h),body))
+            self.assertEqual(separation((-4,2),(4,2),body)[0], 0)
+        # A subtraction in binary64 would replace this near tangent by contact.
+        a, b, c = (-4.,2.), (0.,2.**-100), (4.,2.)
+        self.assertLess(cost('makespan',[(a,b),(c,b)],1,'disc')[1],0)
+        self.assertFalse(chord_clear((0,0),(0,0),'disc'))
+
+    def test_optional_numpy(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest('NumPy unavailable')
+        with np.errstate(all='raise'):
+            for T in (np.int32,np.int64,np.float16,np.float32,np.float64,np.longdouble):
+                p,q = (T(-30000),T(1)),(T(30000),T(2))
+                self.assertFalse(chord_clear(p,q,'disc'))
+                self.assertLess(separation(p,q,'disc')[0], 0)
+            # Neither subtract in the original width nor round the inputs
+            # to float before differencing.
+            x = 2**63
+            for T, left, right in ((np.int64,-x,x-1),(np.uint64,x+7,x+2)):
+                a,b,c = (T(left),T(4)),(T(0),T(0)),(T(right),T(4))
+                v = optimum('makespan',a,b,c,b)
+                self.assertGreaterEqual(Q(v), abs(right-left))
+                self.assertLessEqual(v, float(abs(right-left))+1.)
+            square = np.array(SQUARE,dtype=np.int64)
+            self.assertFalse(chord_clear((-2,0),(2,0),square))
+            self.assertEqual([len(c) for c in chains((-2,0),(2,0),square)], [3,3])
+
+    def test_displacement_rounded_up(self):
+        # sqrt(13) rounds down to nearest binary64.
+        a,b,c = (4,0),(0,0),(6,3)
+        for kind in ('makespan','minmax','minsum'):
+            self.assertGreaterEqual(Q(optimum(kind,a,b,c,b))**2,13)
+        self.assertGreaterEqual(Q(solo(a,c,b,'disc'))**2,13)
+        self.assertGreaterEqual(Q(cost('makespan',[(a,b),(c,b)],1,'disc')[0])**2,13)
+
+    def test_meeting_point_and_large_translation(self):
+        x = 2**60
+        a, b, d = (x, 0), (x+3, 0), (x+18, 0)
+        value, first, y = flowtime(a, b, a, d)
+        self.assertEqual((value, first, y), (15., 'A', b))
+        self.assertTrue(chord_clear((y[0]-x, y[1]),(y[0]-x, y[1]),'disc'))
+
+    def test_small_curved_gap(self):
+        x, y = 262143 / 262145, 1024 / 262145
+        args = ((x, y), (-x, -y), (x, -y), (-x, y))
+        gap = optimum('makespan', *args) - 2*y
+        self.assertTrue(0 < gap < 1e-7)
+        self.assertIsNone(makespan_motion(*args))
+
+    def test_exact_contact_and_inward_rounding(self):
+        for n in (512,256,128):
+            u = Q(1,n)
+            x,y = (1-u*u)/(1+u*u), 2*u/(1+u*u)
+            args = ((x,y),(-x,-y),(x,-y),(-x,y))
+            self.assertIs(makespan_motion(*args) is None, n == 512)
+            if n != 512:
+                # Both rounded coordinates together put the endpoint
+                # strictly inside the forbidden disc.
+                rounded = [tuple(map(float,p)) for p in args]
+                self.assertLess(Q(float(x))**2 + Q(float(y))**2, 1)
+                self.assertRaises(ValueError, optimum, 'makespan', *rounded)
+
     def test_touching_swap(self):
         self.assertAlmostEqual(optimum('makespan', *SWAP), pi, 7)
         self.assertAlmostEqual(optimum('minmax', *SWAP), pi, 7)
@@ -25,7 +138,7 @@ class Basic(unittest.TestCase):
         self.assertGreater(optimum('makespan', *CROSS), 29 ** .5)
 
     def test_published_instance(self):
-        # Demaine et al., arXiv:1801.01689, Fig. 20: their motion has makespan 4.16...
+        # arXiv:1801.01689, Fig. 20: their motion has makespan 4.16...
         self.assertAlmostEqual(optimum('makespan', (-2, 0), (0, 0), (2, 0), (0, 0)), 4.156664, 5)
 
     def test_diamond(self):

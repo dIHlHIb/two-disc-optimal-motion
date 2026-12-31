@@ -4,87 +4,187 @@ Relative position r = a - b must stay outside the interior of a convex body K:
 the disc of radius 2 for two unit discs, or a convex polygon (counterclockwise vertices).
 A chain is a list of (nx, ny, weight): unit tangent directions with arclength weights.
 """
-from math import acos, atan2, cos, hypot, pi, sin, sqrt
+from fractions import Fraction
+from math import atan2, cos, fsum, hypot, isfinite, ldexp, pi, sin, sqrt
+from operator import index
+from struct import pack, unpack
 
 GL4 = [(-0.8611363115940526, 0.3478548451374538), (-0.3399810435848563, 0.6521451548625461),
        (0.3399810435848563, 0.6521451548625461), (0.8611363115940526, 0.3478548451374538)]
 
 
-def segment(p, q):
-    x, y = q[0] - p[0], q[1] - p[1]
+def _number(x):
+    """Lift scalars before arithmetic, including before subtraction or negation.
+
+    Fraction(np.int64(...)) can retain a fixed-width numerator. Rebuild both
+    parts as Python integers, even for already constructed rational inputs.
+    """
+    if type(x) is Fraction and type(x.numerator) is type(x.denominator) is int:
+        return x
+    if hasattr(x, 'as_integer_ratio'):
+        n, d = x.as_integer_ratio()
+        return Fraction(index(n), index(d))
+    if hasattr(x, 'numerator') and hasattr(x, 'denominator'):
+        return Fraction(index(x.numerator), index(x.denominator))
+    return Fraction(index(x))
+
+
+def _point(p):
+    return _number(p[0]), _number(p[1])
+
+
+def _body(K):
+    if isinstance(K, str):
+        if K != 'disc':
+            raise ValueError('expected disc or a CCW convex polygon')
+        return K
+    return [_point(v) for v in K]
+
+
+def _delta(p, q):
+    a, b = _point(p), _point(q)
+    return a[0] - b[0], a[1] - b[1]
+
+
+def _up(d):
+    # The next positive binary64, also on Python 3.8.
+    return unpack('>d', pack('>Q', unpack('>Q', pack('>d', d))[0] + 1))[0]
+
+
+def _distance(v):
+    """A float no smaller than the exact Euclidean norm."""
+    x, y = _point(v)
+    square = x*x + y*y
     d = hypot(x, y)
-    return [(x / d, y / d, d)] if d > 1e-15 else []
+    while isfinite(d) and Fraction(d)**2 < square:
+        d = _up(d)
+    if not isfinite(d):
+        raise OverflowError('displacement outside the floating-point range')
+    return d
+
+
+def _floor(dA, dB, total=False):
+    a, b = _distance(dA), _distance(dB)
+    if not total:
+        return max(a, b)
+    d = a + b
+    if not isfinite(d):
+        raise OverflowError('total outside the floating-point range')
+    if Fraction(d) < Fraction(a) + Fraction(b):
+        d = _up(d)
+    if not isfinite(d):
+        raise OverflowError('total outside the floating-point range')
+    return d
+
+
+def segment(p, q):
+    x, y = _delta(q, p)
+    if not x and not y:
+        return []
+    d = _distance((x, y))
+    # Normalize separately for subnormal lengths.
+    m = max(abs(x), abs(y))
+    u, v = float(x/m), float(y/m)
+    n = hypot(u, v)
+    return [(u/n, v/n, d)]
+
+
+def _cross(a, b, p):
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
 
 def chord_clear(r0, r1, K):
-    """True if the segment [r0, r1] avoids the interior of K."""
-    dx, dy = r1[0] - r0[0], r1[1] - r0[1]
+    """Exact interior test for the supplied relative coordinates. Contact is allowed."""
+    p, q, K = _point(r0), _point(r1), _body(K)
     if K == 'disc':
-        n = dx * dx + dy * dy
-        t = 0 if n == 0 else min(1, max(0, -(r0[0] * dx + r0[1] * dy) / n))
-        return hypot(r0[0] + t * dx, r0[1] + t * dy) >= 2 - 1e-12
-    lo, hi = 0.0, 1.0
-    for (x, y), (u, v) in zip(K, K[1:] + K[:1]):
-        c = (u - x) * (r0[1] - y) - (v - y) * (r0[0] - x)
-        d = (u - x) * dy - (v - y) * dx
-        if abs(d) < 1e-15:
-            if c <= 1e-12:
-                return True
-        elif d > 0:
-            lo = max(lo, -c / d)
-        else:
-            hi = min(hi, -c / d)
-    return hi - lo <= 1e-12
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        n = dx*dx + dy*dy
+        t = 0 if not n else max(0, min(1, -(p[0]*dx + p[1]*dy) / n))
+        return (p[0] + t*dx)**2 + (p[1] + t*dy)**2 >= 4
+    # Intersect the strict inside intervals along the segment. An absolute
+    # tolerance on the cross product depends on the length of the edge.
+    lo, hi = 0, 1
+    a = K[-1]
+    for b in K:
+        if a == b:
+            continue
+        start, end = _cross(a, b, p), _cross(a, b, q)
+        a = b
+        if max(start, end) <= 0:
+            return True
+        if start <= 0:
+            lo = max(lo, start / (start - end))
+        elif end <= 0:
+            hi = min(hi, start / (start - end))
+    return lo >= hi
 
 
 def disc_arc(r0, r1, side):
     """Route around the disc of radius 2: polar angle at which its arc begins, and the angle it turns.
     side is 1 for counterclockwise and -1 for clockwise."""
-    t0, t1 = atan2(r0[1], r0[0]), atan2(r1[1], r1[0])
-    s0, s1 = (acos(min(1, 2 / hypot(*r))) for r in (r0, r1))
-    return t0 + side * s0, (side * (t1 - t0)) % (2 * pi) - s0 - s1
+    p, q = _point(r0), _point(r1)
+    t0 = atan2(p[1], p[0])
+    # Use det and dot to preserve small turns across the angle branch cut.
+    det = p[0]*q[1] - p[1]*q[0]
+    dot = p[0]*q[0] + p[1]*q[1]
+    scale = max(abs(det), abs(dot)) or 1
+    turn = atan2(side*det/scale, dot/scale) % (2*pi)
+    a, b = (atan2(_tangent_length(r), 2) for r in (p, q))
+    return t0 + side*a, max(0.0, turn - a - b)
+
+
+def _tangent_length(r):
+    # Avoid cancellation when an endpoint is very close to contact.
+    x, y = r
+    square = x*x + y*y - 4
+    if square < 0:
+        raise ValueError('relative position is inside the disc')
+    if not square:
+        return 0.
+    k = (square.numerator.bit_length() - square.denominator.bit_length()) // 2
+    d = ldexp(sqrt(square / (Fraction(2)**(2*k))), k)
+    return d or _up(0.)
+
+
+def _tangent(r, angle, side):
+    d = _tangent_length(r)
+    return [(-side*sin(angle), side*cos(angle), d)] if d else []
 
 
 def keep_vertex(hull, q):
-    """Insert q into the edge of the closed polygon hull that contains it, unless q is a vertex already."""
+    """Restore an endpoint on an edge of the convex hull."""
+    hull, q = list(map(_point, hull)), _point(q)
     if q in hull:
         return hull
-    best = None
     for i, (a, b) in enumerate(zip(hull, hull[1:] + hull[:1])):
-        x, y = b[0] - a[0], b[1] - a[1]
-        t = min(1, max(0, ((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y)))
-        d = hypot(a[0] + t * x - q[0], a[1] + t * y - q[1])
-        if best is None or d < best[0]:
-            best = d, i + 1
-    if best[0] > 1e-9:
-        raise ValueError('relative position %r is inside K' % (q,))
-    return hull[:best[1]] + [q] + hull[best[1]:]
+        if _cross(a, b, q) == 0 and all(min(u,v) <= x <= max(u,v) for x,u,v in zip(q,a,b)):
+            return hull[:i+1] + [q] + hull[i+1:]
+    raise ValueError('relative position %r is inside K' % (q,))
 
 
 def chains(r0, r1, K='disc', panels=6):
     """The straight chain if the chord is clear, else the two boundary chains of conv(K, r0, r1)."""
+    r0, r1, K = _point(r0), _point(r1), _body(K)
     if chord_clear(r0, r1, K):
         return [segment(r0, r1)]
     if K == 'disc':
         out = []
         for side in (1, -1):
             begin, turn = disc_arc(r0, r1, side)
-            on = lambda x: (2 * cos(begin + side * x), 2 * sin(begin + side * x))
-            c = segment(r0, on(0))
+            c = _tangent(r0, begin, side)
             h = turn / panels / 2
             for k in range(panels):
                 for x, w in GL4:
                     g = begin + side * h * (2 * k + 1 + x)
                     c.append((-side * sin(g), side * cos(g), 2 * h * w))
-            out.append(c + segment(on(turn), r1))
+            out.append(c + _tangent(r1, begin + side * turn, side))
         return out
-    pts = sorted(set([tuple(r0), tuple(r1)] + [tuple(v) for v in K]))
-    cross = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    pts = sorted(set([r0, r1] + K))
     hull = []
     for run in (pts, pts[::-1]):
         part = []
         for p in run:
-            while len(part) > 1 and cross(part[-2], part[-1], p) <= 1e-13:
+            while len(part) > 1 and _cross(part[-2], part[-1], p) <= 0:
                 part.pop()
             part.append(p)
         hull += part[:-1]
@@ -98,7 +198,7 @@ def chains(r0, r1, K='disc', panels=6):
 
 
 def length(chain):
-    return sum(w for _, _, w in chain)
+    return fsum(w for _, _, w in chain)
 
 
 def lens(p, ra, rb, nx, ny):
@@ -148,7 +248,27 @@ def ellipsoid(oracle, centre, radius, tol):
     return arg, best, upper
 
 
+def _scaled(solver, chain, dA, dB, tol, total=False):
+    # Keep ellipsoid products away from underflow/overflow. All three
+    # functionals are homogeneous of degree one in the lengths.
+    dA, dB = _point(dA), _point(dB)
+    lower = _floor(dA, dB, total)
+    scale = max([lower] + [w for _, _, w in chain]) or 1.0
+    if not isfinite(scale):
+        raise OverflowError('chain outside the floating-point range')
+    c = [(x, y, w / scale) for x, y, w in chain]
+    a, b = [tuple(float(x) / scale for x in v) for v in (dA, dB)]
+    value, dual = solver(c, a, b, max(1e-15, float(tol) / scale))
+    if not isfinite(value * scale):
+        raise ArithmeticError('nonfinite numerical optimum')
+    return max(lower, value * scale), dual
+
+
 def makespan_chain(chain, dA, dB, tol=1e-9):
+    return _scaled(_makespan, chain, dA, dB, tol)
+
+
+def _makespan(chain, dA, dB, tol=1e-9):
     """max_{|p|<=1} p.C + (1/2) int sqrt(1 - (p.nu)^2) ds; returns (value, p)."""
     cx, cy = (dA[0] + dB[0]) / 2, (dA[1] + dB[1]) / 2
 
@@ -159,6 +279,8 @@ def makespan_chain(chain, dA, dB, tol=1e-9):
         v, gx, gy = x * cx + y * cy, cx, cy
         for nx, ny, w in chain:
             t = y * nx - x * ny
+            if abs(t) >= 1:
+                return None, (-x, -y)
             s = sqrt(1 - t * t)
             v += w * s / 2
             k = w * t / s / 2
@@ -170,6 +292,12 @@ def makespan_chain(chain, dA, dB, tol=1e-9):
 
 
 def lengths_chain(chain, dA, dB, kind, tol=1e-9):
+    def solve(c, a, b, eps):
+        return _lengths(c, a, b, kind, eps)
+    return _scaled(solve, chain, dA, dB, tol, kind == 'minsum')
+
+
+def _lengths(chain, dA, dB, kind, tol):
     """MinMax (dual variables p, theta) or MinSum (dual variable p); returns (value, dual point)."""
     minmax = kind == 'minmax'
 
@@ -196,11 +324,11 @@ def optimum(kind, a0, b0, a1, b1, K='disc', tol=1e-9):
     """Optimal value of 'makespan', 'minmax' or 'minsum' (minimum over the admissible chains).
     tol does not cover the fixed quadrature on the arc. For touching discs with |p| close to 1 its error in
     the makespan can be about 1e-4; for the instances in data/ it is below 1e-6."""
-    r0, r1 = (a0[0] - b0[0], a0[1] - b0[1]), (a1[0] - b1[0], a1[1] - b1[1])
-    dA, dB = (a1[0] - a0[0], a1[1] - a0[1]), (b1[0] - b0[0], b1[1] - b0[1])
+    r0, r1 = _delta(a0, b0), _delta(a1, b1)
+    dA, dB = _delta(a1, a0), _delta(b1, b0)
+    K = _body(K)
     if chord_clear(r0, r1, K):
-        p, q = hypot(*dA), hypot(*dB)
-        return p + q if kind == 'minsum' else max(p, q)
+        return _floor(dA, dB, kind == 'minsum')
     if kind == 'makespan':
         return min(makespan_chain(c, dA, dB, tol)[0] for c in chains(r0, r1, K, 4))
     return min(lengths_chain(c, dA, dB, kind, tol)[0] for c in chains(r0, r1, K, 12))
@@ -208,12 +336,16 @@ def optimum(kind, a0, b0, a1, b1, K='disc', tol=1e-9):
 
 def solo(y, b1, a1, K):
     """Shortest path length for B from y to b1 while A rests at a1."""
-    return min(map(length, chains((a1[0] - y[0], a1[1] - y[1]), (a1[0] - b1[0], a1[1] - b1[1]), K, 1)))
+    routes = chains(_delta(a1, y), _delta(a1, b1), K, 1)
+    return max(_distance(_delta(b1, y)), min(map(length, routes)))
 
 
 def flowtime(a0, b0, a1, b1, K='disc'):
     """min over y and order of 2 M((a0,b0),(a1,y)) + d(y,b1). Numerical search over the planar point y:
-    the result is the value of a feasible motion up to the inner tolerance, global search is heuristic."""
+    The local search is heuristic. The inner tolerance excludes rounding and quadrature error."""
+    a0, b0, a1, b1 = map(_point, (a0, b0, a1, b1))
+    K = _body(K)
+    lower = _floor(_delta(a1, a0), _delta(b1, b0), True)
     neg = K if K == 'disc' else [(-x, -y) for x, y in K]
     best = None
     for A0, B0, A1, B1, body, first in ((a0, b0, a1, b1, K, 'A'), (b0, a0, b1, a1, neg, 'B')):
@@ -221,17 +353,16 @@ def flowtime(a0, b0, a1, b1, K='disc'):
             return 2 * optimum('makespan', A0, B0, A1, y, body, tol) + solo(y, B1, A1, body)
 
         def ok(y):
-            r = (A1[0] - y[0], A1[1] - y[1])
-            if body == 'disc':
-                return hypot(*r) >= 2
-            return any((u - x) * (r[1] - w) - (v - w) * (r[0] - x) <= 0
-                       for (x, w), (u, v) in zip(body, body[1:] + body[:1]))
+            r = _delta(A1, y)
+            return chord_clear(r, r, body)
         U = G(B1)
-        reach = U - 2 * hypot(A1[0] - A0[0], A1[1] - A0[1])
+        if not isfinite(U):
+            raise OverflowError('arrival time outside the floating-point range')
+        reach = max(0., U - 2 * _distance(_delta(A1, A0)))
         cand = [(U, B1)]
         da, db = hypot(A1[0] - A0[0], A1[1] - A0[1]), hypot(B1[0] - B0[0], B1[1] - B0[1])
         f = min(1.0, da / db) if db > 0 else 1.0     # where B is if both go straight at unit speed
-        y = (B0[0] + f * (B1[0] - B0[0]), B0[1] + f * (B1[1] - B0[1]))
+        y = tuple(u + Fraction(f) * (v - u) for u, v in zip(B0, B1))
         if ok(y):
             cand.append((G(y), y))
         for rad in (.08, .2, .4, .7, 1):
@@ -248,8 +379,11 @@ def flowtime(a0, b0, a1, b1, K='disc'):
                     t = k0 + k * pi / 6
                     z = (y[0] + h * cos(t), y[1] + h * sin(t))
                     if body == 'disc' and not ok(z):      # slide along the contact circle
-                        d = hypot(z[0] - A1[0], z[1] - A1[1])
-                        z = (A1[0] + 2.0000000001 * (z[0] - A1[0]) / d, A1[1] + 2.0000000001 * (z[1] - A1[1]) / d)
+                        dx, dy = _delta(z, A1)
+                        d = hypot(dx, dy)
+                        if d == 0:
+                            continue  # No radial direction at the centre.
+                        z = (A1[0] + 2.0000000001 * dx / d, A1[1] + 2.0000000001 * dy / d)
                     if ok(z):
                         u = G(z)
                         if u < v - 1e-9:
@@ -260,7 +394,8 @@ def flowtime(a0, b0, a1, b1, K='disc'):
                 k0 += 2.399963
             if best is None or v < best[0]:
                 best = (v, first, y)
-    return best
+    # Do not round a feasible rational meeting point into the interior.
+    return max(lower, best[0]), best[1], best[2]
 
 
 def arc_step(p, side, g, x):
@@ -315,7 +450,8 @@ class Motion(list):
 
 
 def makespan_motion(a0, b0, a1, b1, K='disc', panels=40):
-    """Explicit optimal motion for |p| < 1 as a Motion, or None if one robot goes straight or p is too inexact.
+    """Numerical motion for |p| < 1. A time gap below 1e-7 or endpoint error above 0.001 gives None.
+    The time cutoff can also suppress a strictly curved optimum.
 
     The samples are the start, the ends of all segments and the ends of equal parts of the arc. The
     parameter p is computed numerically, so the last sample misses the goal by a small error. For polygons
@@ -323,14 +459,16 @@ def makespan_motion(a0, b0, a1, b1, K='disc', panels=40):
     the velocities do not lead to the goal, and the result is None as well (error above 0.001). The same
     can happen for discs that touch at the start or goal when |p| is close to 1: there the motion exists,
     but the numerical p is not accurate enough."""
-    r0, r1 = (a0[0] - b0[0], a0[1] - b0[1]), (a1[0] - b1[0], a1[1] - b1[1])
-    dA, dB = (a1[0] - a0[0], a1[1] - a0[1]), (b1[0] - b0[0], b1[1] - b0[1])
+    r0, r1 = _delta(a0, b0), _delta(a1, b1)
+    dA, dB = _delta(a1, a0), _delta(b1, b0)
+    K = _body(K)
     routes = chains(r0, r1, K, panels)
     v, p, i = min((makespan_chain(c, dA, dB, 1e-12) + (i,) for i, c in enumerate(routes)), key=lambda z: z[0])
-    if v < max(hypot(*dA), hypot(*dB)) + 1e-7:
+    lower = _floor(dA, dB)
+    if v - lower < 1e-7 or hypot(*p) >= 1:
         return None
     side = 1 - 2 * i
-    out, arcs = [(0.0, tuple(a0), tuple(b0))], []
+    out, arcs = [(0.0, _point(a0), _point(b0))], []
 
     def add(t, mx, my, r, arc):
         """Append the sample reached after time t with midpoint displacement (mx, my) and a - b = r."""
@@ -349,14 +487,16 @@ def makespan_motion(a0, b0, a1, b1, K='disc', panels=40):
     if K == 'disc':
         begin, turn = disc_arc(r0, r1, side)
         on = lambda x: (2 * cos(begin + side * x), 2 * sin(begin + side * x))
-        straight(segment(r0, on(0)))
+        straight(_tangent(r0, begin, side))
         for j in range(panels):
             g = begin + side * turn * j / panels
             add(*arc_step(p, side, g, turn / panels), on(turn * (j + 1) / panels), (g, turn / panels))
-        straight(segment(on(turn), r1))
+        straight(_tangent(r1, begin + side * turn, side))
     else:
         straight(routes[i])
-    _, a, b = out[-1]
-    if max(hypot(a[0] - a1[0], a[1] - a1[1]), hypot(b[0] - b1[0], b[1] - b1[1])) > 1e-3:
+    t, a, b = out[-1]
+    if not isfinite(t) or t < max(lower, _floor(_delta(a, a0), _delta(b, b0))):
+        return None
+    if max(_distance(_delta(a, a1)), _distance(_delta(b, b1))) > 1e-3:
         return None
     return Motion(out, arcs, p, side)

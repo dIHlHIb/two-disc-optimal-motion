@@ -43,7 +43,7 @@ Python 3.8 or later, no packages:
 python3 run_all.py
 ```
 
-This checks the central lemma in exact arithmetic, evaluates the formulas on 20 instances, and compares them with a separate program that searches the four-dimensional configuration space directly and shares no code with the formulas. A motion found by the search bounds the true optimum from above, up to rounding. The run fails if its value is more than 10⁻⁶ below our numerical value of the formula. For FlowTime that value comes from a local search itself, so such a failure can also mean that this search missed the minimum. It takes a few minutes at most on one core. `python3 run_all.py --full` uses one more refinement level and gives the numbers of the table in the paper (stored in `data/results.json`).
+This checks the central lemma in exact arithmetic, evaluates the formulas on 20 instances, and compares them with a separate program that searches the four-dimensional configuration space directly and shares no code with the formulas. The search checks every final straight step against the original endpoints and body. Reported costs round step lengths upward. A failed final search returns infinity and an empty path. The run fails if its value is more than 10⁻⁶ below our numerical value of the formula. For FlowTime that value comes from a local search itself, so such a failure can also mean that this search missed the minimum. It takes a few minutes at most on one core. `python3 run_all.py --full` uses the extra refinement level used in the paper. The refreshed `data/results.json` records a full run with Python 3.11 on macOS arm64. Numerical search results can vary between environments, including the excesses in the paper's table. The original table data are in the same file at revision `8744c2d`.
 
 | File | Content |
 |---|---|
@@ -54,7 +54,15 @@ This checks the central lemma in exact arithmetic, evaluates the formulas on 20 
 | `tests/test_basic.py` | short tests: `python3 tests/test_basic.py` |
 | `lean/`, `check.sh`, `STATUS.md` | partial Lean proof, its check, and its exact scope |
 
-`makespan_motion` returns samples that lie on the optimal motion. Between two samples on an arc the motion is curved, and straight interpolation would make the discs overlap slightly. Its method `at(t)` gives the positions at any time and follows the arc. The function returns `None` if one robot goes straight and determines the time, and also if the motion computed from the numerical p misses the goal by more than 0.001. The second case occurs for polygons with the maximum at |p| = 1, and it can occur for discs that touch at the start or goal when |p| is close to 1, although an explicit motion exists there.
+### Exact signs and numerical lengths
+
+Supply feasible start and goal positions and either `'disc'` or the counterclockwise vertices of a convex polygon with interior. Contact is allowed. Integer coordinates, rationals, decimal values and finite floating-point scalars are accepted, including NumPy integers and floats via their integer or exact ratio protocols. Each part of a ratio becomes a Python integer **before** differencing, negation, ordering or multiplication. Floats describe the stored binary values. If rounding a contact point puts it inside the body, route construction rejects it. Use exact fractions for rational contact coordinates. The exact tests cover chord clipping, hull turns, endpoint insertion and candidate contact. The independent search checks final gaps by exact projection signs. It uses approximate gaps and gradients internally. For a value closer to zero than floating point can resolve, only the reported sign is meaningful.
+
+Polygon chains retain every nonzero segment. The dual solver scales lengths before iteration. Each reported Makespan and MinMax value is at least the greater of the two endpoint displacements. MinSum and FlowTime also respect their sum. The guard compares the square of the proposed floating norm to the exact squared displacement and steps upward if necessary. This guard can raise a numerical dual estimate. It provides no certificate of optimality or of a feasible schedule at the reported time. FlowTime meeting coordinates may be rational. JSON stores display approximations.
+
+The remaining solver, tangent angles, integration, trajectory sampling and search still use floating point. Lengths and numerical intermediates must fit in that range. FlowTime, the direct search and explicit trajectories also use absolute coordinates in floating point. A very large common offset can hide a small displacement or cause overflow even if all path lengths fit. Subtract a common origin from both robots' positions in exact arithmetic before using these routines. The solver uses an absolute tolerance with a floor of 10⁻¹⁵ in scaled units. Rounding, quadrature and search error can exceed it. Verify numerical trajectories independently, especially near contact or at extreme scales.
+
+`makespan_motion` returns numerical samples of a candidate motion. Between two samples on an arc the motion is curved, and straight interpolation would make the discs overlap slightly. Its method `at(t)` gives the positions at any time and follows the arc. The function returns `None` for a computed time gap below 10⁻⁷ above the larger displacement, for an unusable dual point, for an integrated time below the endpoint displacement check, or for a goal error above 0.001. The first test also suppresses some strictly curved optima. An excessive goal error occurs for polygons with the maximum at |p| = 1, and it can occur for discs that touch at the start or goal when |p| is close to 1, although an explicit motion exists there.
 
 ## Lean verification
 
@@ -67,6 +75,10 @@ This checks the central lemma in exact arithmetic, evaluates the formulas on 20 
 Constructing the routes from the bodies, continuous crossing and integration, compactness and passage to arcs, unrestricted optimization, continuous attainment and classification of optimal motions remain on paper. Lean does not certify the numerical values. Run `sh check.sh` with Python 3 and Lean 4.19.0 (core and Std). Use `lean` on PATH or set `LEAN` to the executable. See [STATUS.md](STATUS.md) for the precise models and assumptions.
 
 Two small theorems record errors of the first version of the programs. `Motion.Square.missing` checks an integer example in which the convex hull drops both endpoints of the relative motion. `Motion.Swap.cuts_disc` checks that straight interpolation of the first two samples of the touching swap makes the discs overlap.
+
+## Corrections of 31 December 2026
+
+FlowTime skips a centre trial without a radial direction. The geometry uses exact signs and keeps short edges. Earlier versions could lose every edge of a tiny square or overflow on fixed-width coordinates. The revised code also checks the displacement lower bound on clear and obstructed routes. Recheck paths with very small clearances and interpret missing trajectories using the numerical limits above.
 
 ## Corrections of 25 December 2026
 
